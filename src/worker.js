@@ -1,6 +1,7 @@
 /* Máy chủ của S7 Management, chạy trên Cloudflare Workers. Tệp trong public/ do Cloudflare tự trả, ở đây chỉ xử lí /api/*.
    Cần: D1 tên biến DB (khai báo trong wrangler.jsonc), và secret ADMIN_PASSWORD từ 12 kí tự (đặt trong Cloudflare).
-   Ai có link cũng xem được bản đã lược bỏ; chỉ người đăng nhập mới thấy đủ và sửa được. */
+   Ai có link cũng xem được bản đã lược bỏ; chỉ người có mật khẩu quản lí mới thấy đủ và sửa được.
+   Cầu thủ vào bằng mã riêng cũng thấy bản lược bỏ, và chỉ ghi được điểm danh, thể trạng, phong độ, điểm tự chấm của chính mình. */
 const PATH = /^(seasons\/[\w-]{1,64}\/)?(players|matches|periods|tx|settings)\/[\w-]{1,64}$|^seasons\/[\w-]{1,64}$/;
 const COOKIE = '__Host-s7', DAYS = 90, MIN_PASSWORD = 12, MAX_DOC = 256 * 1024, MAX_BODY = 20 * 1024 * 1024;
 const enc = new TextEncoder();
@@ -14,8 +15,8 @@ const fail = (status, code, message) => json({ code, message }, status);
 /* ---------- dữ liệu cho người xem ---------- */
 // Chỉ những trường có tên ở đây mới được gửi cho người chưa đăng nhập. Quỹ (periods, tx) không bao giờ được gửi.
 const PUBLIC = {
-  players: ['name', 'nick', 'num', 'size', 'img', 'pos', 'pos2', 'cov', 'foot', 'status', 'cap'],
-  matches: ['round', 'date', 'time', 'venue', 'kit', 'off', 'status', 'att', 'lineup', 'g', 'x', 'st', 'mvp', 'tie', 'ts', 'adj', 'bxh', 'opp', 'gf', 'ga'],
+  players: ['name', 'nick', 'num', 'size', 'img', 'pos', 'pos2', 'cov', 'foot', 'fl', 'fr', 'status', 'cap'],
+  matches: ['round', 'date', 'time', 'venue', 'kit', 'off', 'status', 'att', 'tt', 'pd', 'self', 'lineup', 'g', 'x', 'st', 'mvp', 'tie', 'ts', 'adj', 'bxh', 'opp', 'gf', 'ga'],
   settings: ['season', 'league', 'name', 't2', 't3', 'logo', 'c1', 'c2', 'cg', 'kit', 'rounds', 'fee', 'yf', 'rf'],
   season: ['title', 'team', 'at', 'closed', 'sum', 'cur'],
 };
@@ -45,6 +46,21 @@ const isAdmin = async (request, secret) => {
   if (!m || +m[1] < Date.now()) return false;
   return crypto.subtle.verify('HMAC', await hmacKey('s7-session:' + secret), unhex(m[2]), enc.encode(m[1]));
 };
+// Mã cầu thủ nằm ở bảng riêng, không nằm trong dữ liệu trang hay tệp sao lưu. Đổi mã là phiên cũ của người đó hết hiệu lực.
+const CODE = /^[A-HJ-NP-Z2-9]{6}$/, LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', ID = /^[\w-]{1,64}$/;
+const newCode = () => [...crypto.getRandomValues(new Uint8Array(6))].map(n => LETTERS[n % 32]).join('');
+const playerKey = secret => hmacKey('s7-player:' + secret);
+const playerToken = async (secret, id, code) => {
+  const exp = String(Date.now() + DAYS * 864e5);
+  return `${exp}.${id}.${hex(await crypto.subtle.sign('HMAC', await playerKey(secret), enc.encode(`${exp}|${id}|${code}`)))}`;
+};
+const playerOf = async (request, secret, db) => {
+  if (!secret || secret.length < MIN_PASSWORD) return null;
+  const m = (request.headers.get('Cookie') || '').match(/(?:^|;\s*)__Host-s7=(\d{13})\.([\w-]{1,64})\.([0-9a-f]{64})(?:;|$)/);
+  if (!m || +m[1] < Date.now()) return null;
+  const row = await db.prepare('SELECT code FROM codes WHERE id = ?').bind(m[2]).first();
+  return row && await crypto.subtle.verify('HMAC', await playerKey(secret), unhex(m[3]), enc.encode(`${m[1]}|${m[2]}|${row.code}`)) ? m[2] : null;
+};
 const cookie = (value, age) => ({ 'Set-Cookie': `${COOKIE}=${value}; Path=/; Max-Age=${age}; HttpOnly; Secure; SameSite=Strict` });
 
 async function login(request, env, db) {
@@ -61,7 +77,14 @@ async function login(request, env, db) {
     db.prepare('SELECT COUNT(*) AS n FROM fails'),
   ]);
   if (mine.results[0].n > 8 || all.results[0].n > 300) return fail(429, 'slow_down', 'Thử sai quá nhiều lần. Đợi 15 phút rồi thử lại.');
-  if (typeof password !== 'string' || !await passwordOk(password, real)) return fail(401, 'wrong_password', 'Mật khẩu không đúng.');
+  if (typeof password !== 'string') return fail(401, 'wrong_password', 'Mật khẩu hoặc mã không đúng.');
+  if (!await passwordOk(password, real)) {
+    const code = password.trim().toUpperCase();
+    const row = CODE.test(code) && await db.prepare('SELECT id FROM codes WHERE code = ?').bind(code).first();
+    if (!row) return fail(401, 'wrong_password', 'Mật khẩu hoặc mã không đúng.');
+    await db.prepare('DELETE FROM fails WHERE ip = ?').bind(ip).run();
+    return json({ ok: true }, 200, cookie(await playerToken(real, row.id, code), DAYS * 86400));
+  }
   await db.prepare('DELETE FROM fails WHERE ip = ?').bind(ip).run();
   return json({ ok: true }, 200, cookie(await makeToken(real), DAYS * 86400));
 }
@@ -71,6 +94,7 @@ const TABLES = [
   'CREATE TABLE IF NOT EXISTS docs (path TEXT PRIMARY KEY, data TEXT NOT NULL)',
   'CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v INTEGER NOT NULL)',
   'CREATE TABLE IF NOT EXISTS fails (ip TEXT NOT NULL, at INTEGER NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS codes (id TEXT PRIMARY KEY, code TEXT NOT NULL UNIQUE)',
   "INSERT OR IGNORE INTO meta (k, v) VALUES ('rev', 0)",
 ];
 let ready;
@@ -96,14 +120,14 @@ const pack = (path, data) => {
   return text;
 };
 
-async function read(url, admin, db) {
-  const role = admin ? 'admin' : 'view';
+async function read(url, admin, me, db) {
+  const role = admin ? 'admin' : me ? 'player' : 'view';
   const { v: rev } = await db.prepare("SELECT v FROM meta WHERE k = 'rev'").first();
-  if (url.searchParams.get('rev') === String(rev) && url.searchParams.get('role') === role) return json({ rev, role, same: true });
+  if (url.searchParams.get('rev') === String(rev) && url.searchParams.get('role') === role) return json({ rev, role, me, same: true });
   const [a, b] = await db.batch([db.prepare("SELECT v FROM meta WHERE k = 'rev'"), db.prepare('SELECT path, data FROM docs')]);
   const docs = {};
   for (const { path, data } of b.results) { const x = JSON.parse(data), y = admin ? x : publicDoc(path, x); if (y) docs[path] = y; }
-  return json({ rev: revOf(a), role, docs });
+  return json({ rev: revOf(a), role, me, docs });
 }
 
 async function write(request, db) {
@@ -118,15 +142,57 @@ async function write(request, db) {
     return json({ rev: revOf(r), path, data });
   }
   if (op !== 'update' || !isObject(data)) throw new BadRequest('Thao tác không hợp lệ.');
-  // Hai máy cùng sửa một mục: chỉ ghi khi mục chưa đổi từ lúc đọc, nếu đã đổi thì đọc lại.
+  return patch(db, path, () => data, x => x);
+}
+
+// Hai máy cùng sửa một mục: chỉ ghi khi mục chưa đổi từ lúc đọc, nếu đã đổi thì đọc lại.
+async function patch(db, path, change, show) {
   for (let i = 0; i < 5; i++) {
     const old = await db.prepare('SELECT data FROM docs WHERE path = ?').bind(path).first();
     if (!old) return fail(404, 'invalid_argument', 'Mục này đã bị xoá.');
-    const next = merge(JSON.parse(old.data), data);
+    const doc = JSON.parse(old.data), next = merge(doc, change(doc));
     const [w, r] = await db.batch([db.prepare('UPDATE docs SET data = ? WHERE path = ? AND data = ?').bind(pack(path, next), path, old.data), bump(db)]);
-    if (w.meta.changes) return json({ rev: revOf(r), path, data: next });
+    if (w.meta.changes) return json({ rev: revOf(r), path, data: show(next) });
   }
   return fail(409, 'unavailable', 'Mục này đang được sửa ở máy khác. Thử lại.');
+}
+
+// Cầu thủ tự nhập phần của mình. Người ghi lấy từ phiên đăng nhập, không lấy từ dữ liệu gửi lên.
+const level = v => v === null || Number.isInteger(v) && v >= 1 && v <= 5;
+const SELF = {
+  att: v => v === null || ['yes', 'maybe', 'no'].includes(v), tt: level, pd: level,
+  self: v => v === null || typeof v === 'number' && v >= 1 && v <= 10 && Number.isInteger(v * 2),
+};
+async function self(request, id, db) {
+  const { path, data } = await body(request, 4096);
+  const m = typeof path === 'string' && path.match(/^((?:seasons\/[\w-]{1,64}\/)?)matches\/[\w-]{1,64}$/), keys = isObject(data) ? Object.keys(data) : [];
+  if (!m || !keys.length || !keys.every(k => Object.hasOwn(SELF, k) && SELF[k](data[k]))) throw new BadRequest('Nội dung gửi lên không hợp lệ.');
+  const [a, b] = await db.batch([m[1] + 'players/' + id, m[1].slice(0, -1) || 'seasons/s1'].map(p => db.prepare('SELECT data FROM docs WHERE path = ?').bind(p)));
+  const player = a.results[0] && JSON.parse(a.results[0].data), season = b.results[0] && JSON.parse(b.results[0].data);
+  if (!player || player.status === 'left') return fail(403, 'forbidden', 'Bạn không có trong danh sách đội của mùa này.');
+  if (season?.closed) return fail(403, 'forbidden', 'Mùa này đã lưu trữ, chỉ xem.');
+  return patch(db, path, doc => {
+    if (keys.includes('self') && !(doc.status === 'done' && doc.st?.[id]?.p)) throw new BadRequest('Chỉ tự chấm được vòng đã chốt mà bạn có đá.');
+    if (keys.some(k => k !== 'self') && (doc.status === 'done' || doc.off)) throw new BadRequest('Vòng này không còn nhận điểm danh.');
+    return Object.fromEntries(keys.map(k => [k, { [id]: data[k] }]));
+  }, x => publicDoc(path, x));
+}
+
+// Quản lí xem mã của từng cầu thủ; ai chưa có thì tạo mới. reset: đổi mã một người.
+async function codes(request, db) {
+  const { ids, reset } = await body(request, 16384), list = reset === undefined ? ids : [reset];
+  if (!Array.isArray(list) || list.length > 100 || !list.every(x => typeof x === 'string' && ID.test(x))) throw new BadRequest('Danh sách không hợp lệ.');
+  if (reset !== undefined) await db.prepare('DELETE FROM codes WHERE id = ?').bind(reset).run();
+  const get = async () => Object.fromEntries((await db.prepare('SELECT id, code FROM codes').all()).results.filter(x => list.includes(x.id)).map(x => [x.id, x.code]));
+  let have = await get();
+  // Trùng mã thì bỏ qua và thử lại với mã khác.
+  for (let i = 0; i < 5; i++) {
+    const need = [...new Set(list)].filter(x => !have[x]);
+    if (!need.length) break;
+    await db.batch(need.map(x => db.prepare('INSERT OR IGNORE INTO codes (id, code) VALUES (?, ?)').bind(x, newCode())));
+    have = await get();
+  }
+  return json({ codes: have });
 }
 
 // Thay toàn bộ dữ liệu trong một giao dịch: hoặc đổi hết, hoặc giữ nguyên.
@@ -151,15 +217,20 @@ async function api(request, env, url) {
   const route = url.pathname.replace(/^\/api\/?|\/$/g, ''), db = env.DB;
   if (!db) return fail(503, 'no_db', 'Chưa nối cơ sở dữ liệu. Kiểm tra database_id trong wrangler.jsonc rồi triển khai lại.');
   try {
-    if (request.method === 'GET' && route === 'data') { await setup(db); return await read(url, await isAdmin(request, env.ADMIN_PASSWORD), db); }
+    if (request.method === 'GET' && route === 'data') { await setup(db); const admin = await isAdmin(request, env.ADMIN_PASSWORD); return await read(url, admin, admin ? null : await playerOf(request, env.ADMIN_PASSWORD, db), db); }
     if (request.method !== 'POST') return fail(404, 'not_found', 'Không có mục này.');
     // Chỉ nhận lệnh gửi từ chính trang này.
     if (request.headers.get('Origin') !== url.origin || !/^application\/json\b/.test(request.headers.get('Content-Type') || '')) return fail(403, 'forbidden', 'Yêu cầu bị từ chối.');
     await setup(db);
     if (route === 'login') return await login(request, env, db);
     if (route === 'logout') return json({ ok: true }, 200, cookie('', 0));
+    if (route === 'self') {
+      const id = await playerOf(request, env.ADMIN_PASSWORD, db);
+      return id ? await self(request, id, db) : fail(401, 'signed_out', 'Mã đã đổi hoặc hết hạn. Nhập lại mã quản lí gửi.');
+    }
     if (!await isAdmin(request, env.ADMIN_PASSWORD)) return fail(401, 'signed_out', 'Bạn cần đăng nhập để sửa.');
     if (route === 'write') return await write(request, db);
+    if (route === 'codes') return await codes(request, db);
     if (route === 'replace') return await replace(request, db);
     return fail(404, 'not_found', 'Không có mục này.');
   } catch (e) {
