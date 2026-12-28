@@ -1,9 +1,9 @@
 /* Kho dữ liệu của trang: đọc và ghi qua /api, tự cập nhật khi máy khác sửa.
-   app.js dùng window.s7: use('db'), use('downloads'), role, login, logout, replace. */
+   app.js dùng window.s7: use('db'), use('downloads'), role, me, login, logout, replace, self, codes. */
 {
-let st = {}, rev = -1, role = 'view', loaded = false, queue = Promise.resolve();
+let st = {}, rev = -1, role = 'view', me = null, loaded = false, queue = Promise.resolve();
 const listeners = new Set();
-const s7 = window.s7 = { role: () => role, problem: '' };
+const s7 = window.s7 = { role: () => role, me: () => me, problem: '' };
 const snap = c => {
   const docs = Object.keys(st).filter(k => k.startsWith(c + '/') && !k.slice(c.length + 1).includes('/')).map(k => ({ id: k.slice(c.length + 1), data: () => st[k] }));
   return { docs, empty: !docs.length, metadata: { fromCache: false } };
@@ -22,13 +22,13 @@ const load = async force => {
   const d = await call(`data?rev=${force ? -1 : rev}&role=${role}`);
   s7.problem = '';
   if (d.same || (!force && d.role === role && d.rev < rev)) return;
-  const changed = role !== d.role; st = d.docs; rev = d.rev; role = d.role; loaded = true; tell();
+  const changed = role !== d.role || me !== (d.me || null); st = d.docs; rev = d.rev; role = d.role; me = d.me || null; loaded = true; tell();
   if (changed) s7.onrole?.();
 };
 // Lệnh ghi chạy lần lượt để thứ tự trên máy chủ đúng như thứ tự bấm.
-const send = body => { const p = queue.then(async () => {
+const send = (body, route = 'write') => { const p = queue.then(async () => {
   let d;
-  try { d = await call('write', body); } catch (e) { if (e.code === 'signed_out') load(true).catch(() => {}); throw e; }
+  try { d = await call(route, body); } catch (e) { if (e.code === 'signed_out') load(true).catch(() => {}); throw e; }
   if (d.rev !== rev + 1) return load(true);
   rev = d.rev; const n = { ...st }; if (d.data) n[d.path] = d.data; else delete n[d.path]; st = n; tell();
 }); queue = p.catch(() => {}); return p; };
@@ -47,10 +47,22 @@ const downloads = { save: async ({ filename, data }) => {
 s7.use = async name => ({ db, downloads })[name] || null;
 s7.login = async password => { await call('login', { password }); await load(true); };
 s7.logout = async () => { await call('logout', {}); await load(true); };
+// Phần cầu thủ tự nhập; máy chủ chỉ nhận mục của chính người đó.
+s7.self = (path, data) => send({ path, data }, 'self');
+s7.codes = async body => (await call('codes', body)).codes;
 s7.replace = async docs => { await queue; await call('replace', { docs }); await load(true); };
 const poll = async () => {
   if (document.hidden) return;
   try { await queue; await load(); } catch (e) { s7.problem = e.message; if (!loaded) for (const l of [...listeners]) l.error?.(e); }
 };
+// Link riêng của cầu thủ có dạng #ma=MÃ. Phần sau dấu # không gửi lên máy chủ; mã được bỏ khỏi thanh địa chỉ ngay.
+const link = async () => {
+  const m = location.hash.match(/^#ma=(\w{6})$/);
+  if (!m) return;
+  history.replaceState(null, '', location.pathname);
+  try { await load(); if (role === 'admin') return s7.onlink?.('Bạn đang đăng nhập quản lí. Mở link này bằng máy của cầu thủ.'); await s7.login(m[1]); s7.onlink?.(); }
+  catch (e) { s7.onlink?.(e.message || 'Chưa mở được link. Thử lại sau.'); }
+};
+addEventListener('hashchange', link); link();
 poll(); setInterval(poll, 20000); document.addEventListener('visibilitychange', poll);
 }
