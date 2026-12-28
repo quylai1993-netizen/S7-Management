@@ -1,0 +1,7 @@
+# Không bao giờ đưa dữ liệu đội hoặc mật khẩu lên GitHub
+sao-luu-*.json
+.env*
+.dev.vars*
+.wrangler/
+node_modules/
+.DS_Store

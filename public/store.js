@@ -1,0 +1,56 @@
+/* Kho dữ liệu của trang: đọc và ghi qua /api, tự cập nhật khi máy khác sửa.
+   app.js dùng window.s7: use('db'), use('downloads'), role, login, logout, replace. */
+{
+let st = {}, rev = -1, role = 'view', loaded = false, queue = Promise.resolve();
+const listeners = new Set();
+const s7 = window.s7 = { role: () => role, problem: '' };
+const snap = c => {
+  const docs = Object.keys(st).filter(k => k.startsWith(c + '/') && !k.slice(c.length + 1).includes('/')).map(k => ({ id: k.slice(c.length + 1), data: () => st[k] }));
+  return { docs, empty: !docs.length, metadata: { fromCache: false } };
+};
+const tell = () => { for (const l of [...listeners]) l.next(snap(l.c)); };
+const call = async (route, body) => {
+  let r, d;
+  try {
+    r = await fetch('/api/' + route, body === undefined ? { cache: 'no-store' } : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    d = await r.json();
+  } catch { throw { code: 'unavailable', message: 'Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.' }; }
+  if (!r.ok) throw { code: d.code || 'unavailable', message: d.message || '' };
+  return d;
+};
+const load = async force => {
+  const d = await call(`data?rev=${force ? -1 : rev}&role=${role}`);
+  s7.problem = '';
+  if (d.same || (!force && d.role === role && d.rev < rev)) return;
+  const changed = role !== d.role; st = d.docs; rev = d.rev; role = d.role; loaded = true; tell();
+  if (changed) s7.onrole?.();
+};
+// Lệnh ghi chạy lần lượt để thứ tự trên máy chủ đúng như thứ tự bấm.
+const send = body => { const p = queue.then(async () => {
+  let d;
+  try { d = await call('write', body); } catch (e) { if (e.code === 'signed_out') load(true).catch(() => {}); throw e; }
+  if (d.rev !== rev + 1) return load(true);
+  rev = d.rev; const n = { ...st }; if (d.data) n[d.path] = d.data; else delete n[d.path]; st = n; tell();
+}); queue = p.catch(() => {}); return p; };
+const db = {
+  collection: c => ({
+    limit() { return this; },
+    get: async () => snap(c),
+    onSnapshot(next, error) { const l = { c, next, error }; listeners.add(l); if (loaded) setTimeout(() => listeners.has(l) && next(snap(c))); return () => listeners.delete(l); },
+  }),
+  doc: path => ({ set: data => send({ op: 'set', path, data }), update: data => send({ op: 'update', path, data }), delete: () => send({ op: 'delete', path }) }),
+};
+const downloads = { save: async ({ filename, data }) => {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
+  a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4);
+} };
+s7.use = async name => ({ db, downloads })[name] || null;
+s7.login = async password => { await call('login', { password }); await load(true); };
+s7.logout = async () => { await call('logout', {}); await load(true); };
+s7.replace = async docs => { await queue; await call('replace', { docs }); await load(true); };
+const poll = async () => {
+  if (document.hidden) return;
+  try { await queue; await load(); } catch (e) { s7.problem = e.message; if (!loaded) for (const l of [...listeners]) l.error?.(e); }
+};
+poll(); setInterval(poll, 20000); document.addEventListener('visibilitychange', poll);
+}
