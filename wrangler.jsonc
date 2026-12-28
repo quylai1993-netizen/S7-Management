@@ -1,0 +1,14 @@
+{
+  // Tên phải trùng với tên Worker trong Cloudflare.
+  "name": "s7-management",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  // Giữ các biến đã đặt trong trang Cloudflare. Secret ADMIN_PASSWORD luôn được giữ khi triển khai lại.
+  "keep_vars": true,
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "s7-management", "database_id": "69556057-3f3f-4a51-893d-67819a6ffe85" }
+  ]
+}

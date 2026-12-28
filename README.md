@@ -11,10 +11,11 @@ Cách đưa lên mạng: xem [HUONG-DAN-CLOUDFLARE.md](HUONG-DAN-CLOUDFLARE.md).
 ## Cấu trúc
 
 - `public/`: trang web (`index.html`, `styles.css`, `app.js`), kho dữ liệu phía trình duyệt (`store.js`), tiêu đề bảo mật (`_headers`)
-- `functions/api/[[route]].js`: máy chủ trên Cloudflare Pages Functions: đăng nhập, đọc, ghi, lược bỏ mục riêng tư. Bảng dữ liệu tự tạo ở lần mở đầu tiên.
+- `src/worker.js`: máy chủ trên Cloudflare Workers: đăng nhập, đọc, ghi, lược bỏ mục riêng tư. Bảng dữ liệu tự tạo ở lần mở đầu tiên.
+- `wrangler.jsonc`: tên Worker và database D1 (tên biến `DB`)
 
-Cần hai thiết lập trong Cloudflare: D1 với tên biến `DB`, và secret `ADMIN_PASSWORD` từ 12 kí tự.
+Cần thêm một secret trong Cloudflare: `ADMIN_PASSWORD`, từ 12 kí tự.
 
 ## Chạy thử trên máy
 
-    npx wrangler pages dev public --d1 DB=s7 --binding ADMIN_PASSWORD=mat-khau-chay-thu
+    npx wrangler dev --var ADMIN_PASSWORD:mat-khau-chay-thu
