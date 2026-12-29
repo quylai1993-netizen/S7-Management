@@ -18,13 +18,18 @@ const PUBLIC = {
   players: ['name', 'nick', 'num', 'size', 'img', 'pos', 'pos2', 'cov', 'foot', 'fl', 'fr', 'by', 'ht', 'wt', 'sk', 'skm', 'tr', 'status', 'cap'],
   matches: ['round', 'date', 'time', 'venue', 'kit', 'off', 'status', 'att', 'tt', 'pd', 'self', 'lineup', 'g', 'x', 'st', 'mvp', 'tie', 'ts', 'adj', 'bxh', 'opp', 'gf', 'ga'],
   settings: ['season', 'league', 'name', 't2', 't3', 'logo', 'lp', 'ls', 'c1', 'c2', 'cg', 'nw', 'np', 'ns', 'c3', 'p1', 'p2', 'p3', 's1', 's2', 's3', 'kit', 'rounds', 'fee', 'yf', 'rf'],
+  rules: ['txt', 'file'],
   season: ['title', 'team', 'at', 'closed', 'sum', 'cur'],
 };
 const pick = (o, keys) => Object.fromEntries(keys.filter(k => k in o).map(k => [k, o[k]]));
 const publicDoc = (path, data) => {
   const parts = path.split('/');
-  const allowed = parts[0] === 'seasons' && parts.length === 2 ? PUBLIC.season : PUBLIC[parts.at(-2)];
-  return allowed ? pick(data, allowed) : null;
+  const allowed = parts[0] === 'seasons' && parts.length === 2 ? PUBLIC.season : parts.at(-2) === 'settings' && parts.at(-1) === 'rules' ? PUBLIC.rules : PUBLIC[parts.at(-2)];
+  if (!allowed) return null;
+  const out = pick(data, allowed);
+  // Tệp điều lệ chỉ hiện cho người xem khi quản lí đã mở.
+  if (allowed === PUBLIC.rules && !out.file?.open) delete out.file;
+  return out;
 };
 
 /* ---------- đăng nhập ---------- */
@@ -95,6 +100,7 @@ const TABLES = [
   'CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v INTEGER NOT NULL)',
   'CREATE TABLE IF NOT EXISTS fails (ip TEXT NOT NULL, at INTEGER NOT NULL)',
   'CREATE TABLE IF NOT EXISTS codes (id TEXT PRIMARY KEY, code TEXT NOT NULL UNIQUE)',
+  'CREATE TABLE IF NOT EXISTS files (id TEXT NOT NULL, n INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY (id, n))',
   "INSERT OR IGNORE INTO meta (k, v) VALUES ('rev', 0)",
 ];
 let ready;
@@ -195,6 +201,36 @@ async function codes(request, db) {
   return json({ codes: have });
 }
 
+// Tệp điều lệ: lưu thành nhiều phần base64, mỗi phần 900.000 byte (D1 giới hạn 2 MB một dòng). Thông tin tệp nằm ở settings/rules.
+const FILE_ID = /^[a-z0-9]{20,40}$/, PART = 900000, MAX_PARTS = 17, TYPES = { 'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
+async function filePart(request, db) {
+  const { id, n, data } = await body(request, 1.3e6);
+  if (typeof id !== 'string' || !FILE_ID.test(id) || !Number.isInteger(n) || n < 0 || n >= MAX_PARTS || typeof data !== 'string' || !data || data.length > PART / 3 * 4 || !/^[A-Za-z0-9+/]+={0,2}$/.test(data)) throw new BadRequest('Phần tệp không hợp lệ.');
+  await db.prepare('INSERT INTO files (id, n, data) VALUES (?, ?, ?) ON CONFLICT (id, n) DO UPDATE SET data = excluded.data').bind(id, n, data).run();
+  return json({ ok: true });
+}
+async function fileDrop(request, db) {
+  const { id } = await body(request, 4096);
+  if (typeof id !== 'string' || !FILE_ID.test(id)) throw new BadRequest('Tệp không hợp lệ.');
+  await db.prepare('DELETE FROM files WHERE id = ?').bind(id).run();
+  return json({ ok: true });
+}
+const unbase64 = t => { if (Uint8Array.fromBase64) return Uint8Array.fromBase64(t); const x = atob(t), o = new Uint8Array(x.length); for (let i = 0; i < x.length; i++) o[i] = x.charCodeAt(i); return o; };
+async function fileGet(id, admin, db) {
+  const { results } = await db.prepare("SELECT data FROM docs WHERE path = 'settings/rules' OR path LIKE 'seasons/%/settings/rules'").all();
+  const f = results.map(x => JSON.parse(x.data).file).find(x => x?.id === id);
+  if (!f || !(admin || f.open) || !Object.hasOwn(TYPES, f.type)) return fail(404, 'not_found', 'Không có tệp này, hoặc quản lí chưa mở cho người xem.');
+  const { c } = await db.prepare('SELECT COUNT(*) AS c FROM files WHERE id = ?').bind(id).first();
+  if (!c || c !== f.n) return fail(404, 'not_found', 'Tệp bị thiếu. Nhờ quản lí tải lại.');
+  let n = 0;
+  const stream = new ReadableStream({ async pull(ctl) {
+    if (n >= c) return ctl.close();
+    const row = await db.prepare('SELECT data FROM files WHERE id = ? AND n = ?').bind(id, n++).first();
+    if (row) ctl.enqueue(unbase64(row.data)); else ctl.error(new Error('Tệp bị thiếu.'));
+  } });
+  return new Response(stream, { headers: { 'Content-Type': f.type, 'Content-Disposition': `inline; filename="dieu-le.${TYPES[f.type]}"`, 'Cache-Control': 'private, no-cache', 'X-Content-Type-Options': 'nosniff', 'X-Robots-Tag': 'noindex' } });
+}
+
 // Thay toàn bộ dữ liệu trong một giao dịch: hoặc đổi hết, hoặc giữ nguyên.
 async function replace(request, db) {
   const { docs } = await body(request, MAX_BODY);
@@ -218,6 +254,7 @@ async function api(request, env, url) {
   if (!db) return fail(503, 'no_db', 'Chưa nối cơ sở dữ liệu. Kiểm tra database_id trong wrangler.jsonc rồi triển khai lại.');
   try {
     if (request.method === 'GET' && route === 'data') { await setup(db); const admin = await isAdmin(request, env.ADMIN_PASSWORD); return await read(url, admin, admin ? null : await playerOf(request, env.ADMIN_PASSWORD, db), db); }
+    if (request.method === 'GET' && FILE_ID.test(route.replace(/^file\//, '')) && route.startsWith('file/')) { await setup(db); return await fileGet(route.slice(5), await isAdmin(request, env.ADMIN_PASSWORD), db); }
     if (request.method !== 'POST') return fail(404, 'not_found', 'Không có mục này.');
     // Chỉ nhận lệnh gửi từ chính trang này.
     if (request.headers.get('Origin') !== url.origin || !/^application\/json\b/.test(request.headers.get('Content-Type') || '')) return fail(403, 'forbidden', 'Yêu cầu bị từ chối.');
@@ -231,6 +268,8 @@ async function api(request, env, url) {
     if (!await isAdmin(request, env.ADMIN_PASSWORD)) return fail(401, 'signed_out', 'Bạn cần đăng nhập để sửa.');
     if (route === 'write') return await write(request, db);
     if (route === 'codes') return await codes(request, db);
+    if (route === 'file-part') return await filePart(request, db);
+    if (route === 'file-drop') return await fileDrop(request, db);
     if (route === 'replace') return await replace(request, db);
     return fail(404, 'not_found', 'Không có mục này.');
   } catch (e) {
