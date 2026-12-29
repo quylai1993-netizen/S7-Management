@@ -1,5 +1,5 @@
 /* Kho dữ liệu của trang: đọc và ghi qua /api, tự cập nhật khi máy khác sửa.
-   app.js dùng window.s7: use('db'), use('downloads'), role, me, login, logout, replace, self, codes. */
+   app.js dùng window.s7: use('db'), use('downloads'), role, me, login, logout, replace, self, codes, files. */
 {
 let st = {}, rev = -1, role = 'view', me = null, loaded = false, queue = Promise.resolve();
 const listeners = new Set();
@@ -50,6 +50,21 @@ s7.logout = async () => { await call('logout', {}); await load(true); };
 // Phần cầu thủ tự nhập; máy chủ chỉ nhận mục của chính người đó.
 s7.self = (path, data) => send({ path, data }, 'self');
 s7.codes = async body => (await call('codes', body)).codes;
+// Tệp điều lệ gửi từng phần; thông tin tệp do app.js ghi vào settings/rules sau khi gửi đủ.
+s7.files = {
+  url: f => '/api/file/' + f.id,
+  drop: id => call('file-drop', { id }).catch(() => {}),
+  put: async (file, on) => {
+    const id = [...crypto.getRandomValues(new Uint8Array(24))].map(x => (x % 36).toString(36)).join(''), size = 900000, n = Math.ceil(file.size / size);
+    try {
+      for (let i = 0; i < n; i++) {
+        const data = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.split(',')[1]); r.onerror = no; r.readAsDataURL(file.slice(i * size, (i + 1) * size)); });
+        await call('file-part', { id, n: i, data }); on?.(Math.round((i + 1) / n * 100));
+      }
+    } catch (e) { s7.files.drop(id); throw e; }
+    return { id, n, name: file.name.slice(0, 120), type: file.type, size: file.size };
+  },
+};
 s7.replace = async docs => { await queue; await call('replace', { docs }); await load(true); };
 const poll = async () => {
   if (document.hidden) return;

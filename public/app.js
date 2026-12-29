@@ -2,7 +2,7 @@
 /* ---------- tiện ích ---------- */
 const $=i=>document.getElementById(i),esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 // [địa chỉ, tên đầy đủ, tên ngắn trên điện thoại, hình]; ba mục cuối nằm trong "Khác" khi cầm dọc
-const TABS=[['tong-quan','Tổng quan','Tổng quan','M3 11 12 4l9 7v9h-6v-6H9v6H3z'],['lich','Vòng đấu','Vòng đấu','M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M9 15l2 2 4-4'],['doi-hinh','Đội hình','Đội hình','M8 4 3 7l2 5 2-1v9h10v-9l2 1 2-5-5-3c-1 2-7 2-8 0z'],['phong-do','Phong độ','Phong độ','M3 17l5-6 4 4 8-9M15 6h5v5'],['giai','Bảng xếp hạng','BXH','M7 4h10v5a5 5 0 0 1-10 0zM7 5H4c0 4 1 5 3 5M17 5h3c0 4-1 5-3 5M12 14v3M8 20h8M10 17h4'],['cau-thu','Cầu thủ','Cầu thủ','M9 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM2 20c0-4 3-6 7-6s7 2 7 6M16 4a3.500 3.500 0 0 1 0 7M18 14c3 1 4 3 4 6'],['quy','Quỹ đội','Quỹ đội','M3 7h18v13H3zM3 7l12-4v4M16 13h5v3h-5z'],['thong-ke','Thống kê','Thống kê','M4 20h16M7 20v-7M12 20V5M17 20v-10']];
+const TABS=[['tong-quan','Tổng quan','Tổng quan','M3 11 12 4l9 7v9h-6v-6H9v6H3z'],['lich','Vòng đấu','Vòng đấu','M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M9 15l2 2 4-4'],['doi-hinh','Đội hình','Đội hình','M8 4 3 7l2 5 2-1v9h10v-9l2 1 2-5-5-3c-1 2-7 2-8 0z'],['phong-do','Phong độ','Phong độ','M3 17l5-6 4 4 8-9M15 6h5v5'],['giai','Bảng xếp hạng','BXH','M7 4h10v5a5 5 0 0 1-10 0zM7 5H4c0 4 1 5 3 5M17 5h3c0 4-1 5-3 5M12 14v3M8 20h8M10 17h4'],['cau-thu','Cầu thủ','Cầu thủ','M9 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM2 20c0-4 3-6 7-6s7 2 7 6M16 4a3.500 3.500 0 0 1 0 7M18 14c3 1 4 3 4 6'],['quy','Quỹ đội','Quỹ đội','M3 7h18v13H3zM3 7l12-4v4M16 13h5v3h-5z'],['thong-ke','Thống kê','Thống kê','M4 20h16M7 20v-7M12 20V5M17 20v-10'],['luat','Luật giải','Luật giải','M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11M9 8h6']];
 const icon=d=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`,GEAR='M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4';
 const LN={GK:'Thủ môn',DF:'Hậu vệ',MF:'Tiền vệ',FW:'Tiền đạo'},LO=['GK','DF','MF','FW'];
 const POSV={GK:'Thủ môn',CB:'Hậu vệ trung tâm',LB:'Hậu vệ cánh trái',RB:'Hậu vệ cánh phải',CM:'Tiền vệ trung tâm',LM:'Tiền vệ cánh trái',RM:'Tiền vệ cánh phải',ST:'Tiền đạo'},PO=Object.keys(POSV),POS=Object.fromEntries(PO.map(k=>[k,k])),line={GK:'GK',CB:'DF',LB:'DF',RB:'DF',CM:'MF',LM:'MF',RM:'MF',ST:'FW'};
@@ -65,7 +65,7 @@ const opt=(o,v)=>o.map(([k,l])=>`<option value="${esc(k)}"${String(k)===String(v
 const S={players:{},matches:{},periods:{},tx:{},settings:{}},got=new Set;let SE={},sid='s1',db=null,err='',late=false,subs=[],ui={tb:{},mid:null,rm:null,per:null,sel:null,L:null,sort:'g',q:'',flt:'all'},dlg=null;
 const CREST=$('logo').src,nowS=()=>SE.app?.cur||'s1',baseOf=i=>i==='s1'?'':`seasons/${i}/`,xem=()=>window.s7.role()!=='admin',LG=()=>me()?'Của tôi':'Đăng nhập',ro=()=>xem()||!!SE[sid]?.closed;
 // Người xem chỉ mở được các hộp này; máy chủ cũng chặn mọi lệnh ghi khi chưa đăng nhập.
-const OPEN=new Set(['rules','seasons','more','profile','login','text']);
+const OPEN=new Set(['seasons','more','profile','login','text']);
 const logoOf=v=>/^data:image\/(png|webp|jpeg);base64,[A-Za-z0-9+/=]+$/.test(v||'')?v:CREST,hexOf=(v,d)=>/^#[0-9a-f]{6}$/i.test(v||'')?v:d;
 // Mùa đầu từng lưu khi ô tên còn để mặc định; đặt tên khác trong Cài đặt thì dùng tên đó.
 const NAME0={s1:'Warrious FC'};
@@ -226,7 +226,87 @@ const half=(l,f)=>{const n=Math.ceil(l.length/2);return f(l.slice(0,n))+f(l.slic
 const list_=(l,none,c='')=>l.length?`<ul class="${c}">${l.join('')}</ul>`:`<p class="soft" style="margin-top:10px">${none}</p>`;
 const nmL=(p,x='')=>`<span class="n">${esc(p.num??'')}</span><div class="g">${whoS(p)}${x?`<div class="soft" style="font-size:14px">${x}</div>`:''}</div>`;
 const table=f=>`<table style="margin-top:8px"><thead><tr><th class="l">Đội</th><th>Vòng</th>${f?'<th>Nhất</th><th>Nhì</th><th>Ba</th>':''}<th>Bàn</th><th>Điểm</th></tr></thead><tbody>${league().map((q,i)=>`<tr${q.k==='W'?' class="me"':''}><td class="l">${i+1}. ${tm(q.k)}</td><td>${q.v}</td>${f?`<td>${q.n1}</td><td>${q.n2}</td><td>${q.n3}</td>`:''}<td>${q.gf}:${q.ga}</td><td class="val">${q.p}</td></tr>`).join('')}</tbody></table>`;
-const RULES=()=>[['Thể thức',['Sân 7, 3 đội, '+cfg().rounds+' vòng. Mỗi Chủ nhật một vòng, bắt đầu 18 giờ, gói gọn trong 2 giờ 30 phút.','Mỗi trận 15 phút, dừng ngay khi một đội ghi đủ 2 bàn.','Vòng 1 bốc thăm trận mở màn. Từ vòng 2, đội hạng 2 và hạng 3 của vòng trước đá trước. Khi chỉ còn 2 đội tranh vô địch thì 2 đội đó đá trước.','Trận đầu vòng hoà thì đá pen 1 lượt, đội thắng giữ sân. Pen không tính điểm trận, không tính bàn cho Vua phá lưới và Găng tay vàng.','Trận cuối chỉ đá nếu còn trên 7 phút.']],['Tính điểm',['Từng trận: thắng 2, hoà 1, thua 0.','Xếp hạng vòng: nhất 2, nhì 1, ba 0. Tổng các vòng là bảng xếp hạng giải.','Hai đội bằng điểm trong vòng: đá pen 3 lượt để phân hạng. Cả ba bằng điểm: không đội nào có điểm vòng đó.']],['Đi trễ, vắng mặt',['Một đội đi trễ: thua 0-2 lượt đó, trừ 2 điểm, sau 5 phút từ khi trọng tài thổi còi. Vắng quá 2 trận coi như vắng mặt.','Một đội vắng: 2 đội còn lại đá 2 hiệp 40 phút, thắng 2 điểm, thua 1, vắng 0.','Hai đội đi trễ: đội đúng giờ được cộng 2 điểm cho mỗi 5 phút chờ, trễ quá 15 phút coi như vắng.','Hai đội vắng, không báo trước 3 tiếng: đội còn lại 2 điểm.','Bỏ trận: 0 điểm vòng đó. Trường hợp khác: hoãn vòng.']],['Lỗi và thẻ',['Đủ 3 lỗi trực tiếp trong trận: phạt 10 m, rồi đếm lại từ đầu. Thay người tự do, không việt vị.',`Thẻ vàng ${vnd(cfg().yf)}, thẻ đỏ ${vnd(cfg().rf)}.`,'2 thẻ vàng trong một vòng: nghỉ trận đang đá và trận kế tiếp của vòng.','Thẻ đỏ trực tiếp: nghỉ trận đang đá và các trận còn lại của vòng. Đội đá thiếu người đến hết trận đó.','Dùng cầu thủ đang treo giò: xử thua 0-2.','Bạo lực: loại khỏi giải, không hoàn phí, đội bị phạt 500.000 đ.']],['Lệ phí',[`Mỗi cầu thủ đóng 2 đợt: ${vnd(cfg().fee)} trước vòng 1 và ${vnd(cfg().fee)} trước vòng 6.`,'Đội trưởng thu rồi nộp cho kế toán của giải.']],['Trang phục, bổ sung người',['Cầu thủ ra sân phải có đồng phục in số áo và logo đội, giày hợp lệ. Áo thủ môn khác màu hai đội và trọng tài.','Danh sách từ 10 người trở xuống được bổ sung 2 lần ở 2 vòng khác nhau, mỗi lần tối đa 2 người.']],['Giải thưởng',['Nhất: cúp, kỉ niệm chương và 5.000.000 đ.','Nhì: kỉ niệm chương và 3.000.000 đ. Ba: kỉ niệm chương và 1.000.000 đ.','Vua phá lưới và Găng tay vàng: kỉ niệm chương và 500.000 đ mỗi giải.']]];
+// Tóm tắt luật là chữ thuần: dòng "# " mở phần mới, mỗi dòng sau là một ý, "A | B" thành hai cột. Phần đầu tên Tổng quan hiện thành ô số lớn.
+// Bản sẵn có viết theo điều lệ Akari Random League bản 4.0, chỉ dùng cho mùa đầu khi chưa sửa.
+const RULE0=`# Tổng quan
+10 vòng | 3 đội, mỗi Chủ nhật một vòng từ 18 giờ
+15 phút | mỗi trận, một đội đủ 2 bàn thì dừng
+2 – 1 – 0 | điểm thắng, hoà, thua từng trận
+2 – 1 – 0 | điểm nhất, nhì, ba mỗi vòng
+2 thẻ vàng | nghỉ trận đang đá và trận kế tiếp
+1 thẻ đỏ | nghỉ hết các trận còn lại của vòng
+# Thể thức và thời gian
+Bóng đá sân 7, ba đội SodaPop, Warrious, Phantoms đá vòng tròn tính điểm, tổng cộng 10 vòng.
+Mỗi vòng bắt đầu 18 giờ Chủ nhật. Có thay đổi thì báo trước từng vòng.
+Mỗi vòng gói gọn trong 2 giờ 30 phút, tính cả thời gian bóng chết. Chỉ bù giờ cho sự cố kéo dài trên 1 phút.
+Trận kết thúc khi đủ 15 phút, hoặc ngay khi một đội ghi đủ 2 bàn. Trọng tài quyết định thời gian thực tế theo tình hình sân.
+Trận cuối của vòng chỉ đá nếu còn trên 7 phút.
+# Đội nào đá trước
+Vòng 1: bốc thăm chọn 2 đội.
+Từ vòng 2: đội hạng 2 và hạng 3 của vòng liền trước.
+Khi chỉ còn 2 đội tranh vô địch và đội còn lại không thể đổi thứ hạng: 2 đội tranh vô địch đá trước.
+Trận đầu vòng mà hoà thì đá pen 1 lượt, đội thắng giữ sân. Pen này không tính điểm trận, không tính cho Vua phá lưới và Găng tay vàng.
+# Tính điểm
+Thắng một trận | 2 điểm
+Hoà một trận | 1 điểm
+Thua một trận | 0 điểm
+Nhất vòng | 2 điểm
+Nhì vòng | 1 điểm
+Ba vòng | 0 điểm
+Hai đội bằng điểm trong vòng: đá pen 3 lượt để phân hạng.
+Cả ba đội bằng điểm: không đội nào có điểm vòng đó.
+# Đi trễ, vắng mặt, bỏ trận
+Một đội đi trễ: hai đội còn lại đá trước. Sau 5 phút từ lúc trọng tài thổi còi bắt đầu lượt, đội trễ bị xử thua 0-2 và trừ 2 điểm. Vắng quá 2 trận coi như vắng mặt.
+Một đội vắng: hai đội còn lại đá một trận 2 hiệp, mỗi hiệp 40 phút. Thắng 2 điểm, thua 1 điểm, đội vắng 0 điểm.
+Hai đội đi trễ: đội đúng giờ được cộng 2 điểm cho mỗi 5 phút chờ. Trễ quá 15 phút coi như vắng mặt.
+Hai đội vắng mà không báo trước 3 tiếng: đội còn lại được 2 điểm, hai đội vắng 0 điểm.
+Bỏ trận vì bất cứ lý do gì: 0 điểm vòng đó trên bảng xếp hạng.
+Các trường hợp khác: hoãn vòng.
+# Luật trên sân
+Đủ 3 lỗi trực tiếp trong một trận: đội phạm lỗi bị phạt từ chấm 10 m, sau đó đếm lại từ đầu.
+Thay người tự do, không giới hạn số lần, theo điều khiển của trọng tài.
+Không áp dụng việt vị.
+Phần còn lại theo Luật bóng đá 7 người của VFF.
+# Thẻ phạt và treo giò
+Tiền phạt thẻ vàng | 50.000 đ
+Tiền phạt thẻ đỏ | 200.000 đ
+Phạt đội có người bạo lực | 500.000 đ
+2 thẻ vàng trong một vòng: rời trận đang đá và nghỉ trận kế tiếp của vòng đó.
+Thẻ đỏ trực tiếp: rời trận đang đá và nghỉ các trận còn lại của vòng đó. Đội đá thiếu người đến hết trận.
+Để người đang treo giò vào sân: xử thua 0-2.
+Phi thể thao, bạo lực, kể cả ngoài trận đấu: loại khỏi giải, không hoàn phí.
+Ban tổ chức thu tiền phạt từ đội trưởng, mỗi đội tự quyết định nguồn tiền.
+# Lệ phí
+Quỹ mỗi cầu thủ một mùa | 300.000 đ
+Mỗi trận mỗi cầu thủ | 69.000 đ
+Đợt 1, trước vòng 2 | 495.000 đ
+Đợt 2, trước vòng 6 | 495.000 đ
+Đội trưởng thu rồi nộp cho kế toán của giải.
+Dùng cho thuê sân, nước uống, trọng tài, in bảng tên và quỹ giải thưởng.
+# Trang phục
+SodaPop | Đỏ - Đen
+Warrious | Trắng - Hồng
+Phantoms | Xanh dương đậm - Cam
+Tất cả cầu thủ ra sân phải có đồng phục in số áo, logo đội và giày hợp lệ.
+Thủ môn chọn màu áo tự do nhưng phải khác màu hai đội và trọng tài.
+# Bổ sung cầu thủ
+Đội có danh sách từ 10 người trở xuống được bổ sung 2 lần, ở 2 vòng khác nhau.
+Mỗi lần thêm tối đa 2 người.
+# Giải thưởng
+Nhất | 5.000.000 đ
+Nhì | 3.000.000 đ
+Ba | 1.000.000 đ
+Vua phá lưới | 500.000 đ
+Găng tay vàng | 500.000 đ
+Đội nhất nhận thêm cúp vô địch. Giải nào cũng có kỉ niệm chương.
+# Trọng tài và y tế
+Trọng tài độc lập, bám sát diễn biến, đếm và hô to lỗi trực tiếp của từng đội.
+Hết 2 giờ 30 phút mà hai đội bằng điểm thì trọng tài tổ chức đá pen 3 lượt.
+Lỗi thiếu văn minh, thiếu tôn trọng trọng tài cũng bị thẻ vàng.
+Mỗi đội tự chuẩn bị túi sơ cứu.`;
+const RU=()=>S.settings.rules||{},ruTxt=()=>RU().txt||(sid==='s1'?RULE0:''),FL=()=>window.s7?.files;
+const ruP=t=>{const o=[];for(let l of String(t).split('\n')){l=l.trim();if(!l)continue;if(l[0]==='#'){o.push({h:l.replace(/^#+\s*/,''),l:[]});continue}l=l.replace(/^[-•*]\s+/,'');if(!o.length)o.push({h:'Điều lệ',l:[]});const x=l.split(/\s+\|\s+/);o.at(-1).l.push(x.length>1?[x[0],x.slice(1).join(' | ')]:l)}return o};
+const mb=n=>n>=1e6?(n/1e6).toFixed(1).replace('.',',')+' MB':Math.max(1,Math.round(n/1e3))+' KB';
 const SIZES=['XS','S','M','L','XL','XXL','3XL','4XL'],sizeOpt=v=>opt([['','Size'],...SIZES.map(x=>[x,x]),...(v&&!SIZES.includes(v)?[[v,v]]:[])],v);
 // Áo trống ghi trong Cài đặt dạng "10 L, 11 XL"; chỉ tính số chưa ai mặc.
 const spare=()=>String(cfg().spare||'').split(',').map(x=>x.trim().match(/^(\d+)\s*(\S*)$/)).filter(Boolean).map(x=>({n:+x[1],z:x[2].toUpperCase()})).filter(x=>!players().some(p=>p.num===x.n));
@@ -312,7 +392,7 @@ const V={
 'giai'(){
  const d=done().filter(m=>!m.fr).reverse(),l=league(),w=l.findIndex(q=>q.k==='W'),left=Math.max(0,cfg().rounds-d.length);
  const T=tabs('giai',[['tong','Xếp hạng'],['vong','Từng vòng']]);
- return top_('Bảng xếp hạng',[[d.length?`Hạng ${w+1}`:'–',tm('W',1)],[l[w].p,`điểm sau ${d.length} vòng`],[left,'vòng còn lại']],b('dlg','Xem luật giải','data-t="rules"'))+body(`${sample()?'<p class="note" style="margin-bottom:20px">Đây là kết quả mẫu, không phải kết quả thật của giải.</p>':''}${T.bar}<div class="${T.c('tong')}">${cumul()}</div><div class="two" style="margin-top:28px"><section class="${T.c('tong')}">${table(true)}<p class="soft" style="font-size:15px;margin-top:10px">Mỗi vòng: nhất 2 điểm, nhì 1, ba 0. Luật chưa nói cách phân hạng khi bằng điểm tổng, nên trang tạm xét số vòng nhất rồi đến hiệu số bàn thắng.</p></section><section class="${T.c('vong')}"><h2 class="dk">Từng vòng</h2><ul>${d.map(m=>{const x=roundRes(m);return`<li>${badge(m)}<button class="lk g" data-a="go" data-to="lich" data-m="${esc(m.id)}">${esc(vs(m))}</button><span class="soft" style="font-size:15px;text-align:right">${x.eq?'Ba đội bằng điểm':x.order.map(k=>tm(k)+' '+x.lp[k]).join(', ')}</span></li>`}).join('')||'<li>Chưa có vòng nào chốt kết quả.</li>'}</ul></section></div>`)},
+ return top_('Bảng xếp hạng',[[d.length?`Hạng ${w+1}`:'–',tm('W',1)],[l[w].p,`điểm sau ${d.length} vòng`],[left,'vòng còn lại']],b('go','Xem luật giải','data-to="luat"'))+body(`${sample()?'<p class="note" style="margin-bottom:20px">Đây là kết quả mẫu, không phải kết quả thật của giải.</p>':''}${T.bar}<div class="${T.c('tong')}">${cumul()}</div><div class="two" style="margin-top:28px"><section class="${T.c('tong')}">${table(true)}<p class="soft" style="font-size:15px;margin-top:10px">Mỗi vòng: nhất 2 điểm, nhì 1, ba 0. Luật chưa nói cách phân hạng khi bằng điểm tổng, nên trang tạm xét số vòng nhất rồi đến hiệu số bàn thắng.</p></section><section class="${T.c('vong')}"><h2 class="dk">Từng vòng</h2><ul>${d.map(m=>{const x=roundRes(m);return`<li>${badge(m)}<button class="lk g" data-a="go" data-to="lich" data-m="${esc(m.id)}">${esc(vs(m))}</button><span class="soft" style="font-size:15px;text-align:right">${x.eq?'Ba đội bằng điểm':x.order.map(k=>tm(k)+' '+x.lp[k]).join(', ')}</span></li>`}).join('')||'<li>Chưa có vòng nào chốt kết quả.</li>'}</ul></section></div>`)},
 'doi-hinh'(){
  const up=matches().filter(m=>m.status!=='done');const m=up.find(x=>x.id===ui.mid)||nextM()||up[0];
  if(!m||!players().length)return top_('Đội hình xuất phát',[])+body(none('Cần một vòng sắp tới','Tạo lịch và thêm cầu thủ, trang sẽ tự xếp đội hình theo sở trường và phong độ.',b('dlg','Tạo lịch cả mùa','data-t="season"','pri')));
@@ -356,6 +436,10 @@ const V={
  ${fi.t?`<div class="${T.c('phat')}"><div class="row" style="margin-top:28px"><h2 style="flex:1">Phạt thẻ ${vnd(fi.t)}</h2>${fi.left?b('dlg','Ghi đã nộp','data-t="tx" data-q="fine"'):'<span class="tag good">Đã ghi sổ</span>'}</div><p class="soft" style="font-size:15px;margin-top:6px">Vàng ${vnd(cfg().yf)}, đỏ ${vnd(cfg().rf)}. Ban tổ chức thu từ đội trưởng.</p><ul class="ph2">${fi.list.map(([k,v])=>`<li><span class="g"><span class="ln">${esc(P(k).name)}</span><span class="sn">${esc(short(P(k)))}</span></span><span class="val">${vnd(v)}</span></li>`).join('')}</ul></div>`:''}
  <div class="${T.c('so')}">${bc.length?`<h2 style="margin-top:28px">Tiền chi vào đâu</h2><ul>${bc.map(([k,v])=>`<li><div class="g">${esc(k)}<div class="bar"><i style="width:${v/mx*100}%"></i></div></div><span class="val" style="width:92px;text-align:right">${vnd(v)}</span></li>`).join('')}</ul>`:''}
  <h2 style="margin-top:28px">Sổ thu chi</h2><ul>${tx.map(x=>`<li><span class="soft val">${dm(x.date)}</span><button class="lk g" data-a="dlg" data-t="tx" data-id="${esc(x.id)}">${esc(x.note||x.cat)}</button><span class="val ${x.kind==='in'?'good':''}">${x.kind==='in'?'+':'−'}${vnd(x.amount)}</span></li>`).join('')||'<li>Chưa ghi khoản nào.</li>'}</ul></div></section></div>`)},
+'luat'(){
+ const u=RU(),f=u.file,L=ruP(ruTxt()),ov=/^tổng quan/i.test(L[0]?.h||'')?L[0]:null,R=ov?L.slice(1):L,adm=!ro(),wide=innerWidth>=900,op=i=>ui.lu?ui.lu.has(i):wide,all=R.every((_,i)=>op(i)),li=x=>Array.isArray(x)?`<li class="r2"><span>${esc(x[0])}</span><b>${esc(x[1])}</b></li>`:`<li>${esc(x)}</li>`,url=f&&FL()?.url(f);
+ const file=!FL()||!f&&!adm?'':`<section class="lf"><div class="lfn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l5 5v13H6zM14 3v5h5M9 13h7M9 17h5"/></svg><div><b>Tệp điều lệ gốc</b><span class="soft">${f?`${esc(f.name)}, ${mb(f.size)}`:'Mùa này chưa có tệp. Nhận PDF hoặc ảnh, tối đa 15 MB.'}</span></div></div><div class="row">${f?url?`<a class="btn pri" href="${esc(url)}" target="_blank" rel="noopener">Mở tệp</a>`:b('ruO','Mở tệp','','pri'):''}${adm?FB('f_rule',f?'Đổi tệp':'Tải tệp lên','accept="application/pdf,image/jpeg,image/png,image/webp" data-rf="1"')+(f?b('ruX','Bỏ tệp','','del'):''):''}</div>${adm&&f?`<label class="lfo" for="f_ruo"><input type="checkbox" id="f_ruo" data-ruo="1"${f.open?' checked':''}>Cho người xem mở tệp này</label><p class="soft">${f.open?'Ai có link trang cũng mở được tệp gốc.':'Hiện chỉ quản lí mở được. Người xem vẫn đọc được phần tóm tắt.'}</p>`:''}<p id="rum" class="soft" role="status"></p></section>`;
+ return top_('Luật giải',[],adm?b('dlg',ruTxt()?'Sửa tóm tắt':'Viết tóm tắt','data-t="rules"'):'')+body(`<p class="lgn">${esc([cfg().league,cfg().season].filter(Boolean).join(', '))}</p>${ov?`<ul class="lo">${ov.l.map(x=>Array.isArray(x)?`<li><b>${esc(x[0])}</b><span>${esc(x[1])}</span></li>`:`<li><span>${esc(x)}</span></li>`).join('')}</ul>`:''}${R.length?`<div class="lh"><h2>Chi tiết điều lệ</h2>${b('ruA',all?'Thu gọn':'Mở hết',`data-v="${all?'':1}"`)}</div><div class="ll">${R.map((x,i)=>`<details class="lu" data-i="${i}"${op(i)?' open':''}><summary>${esc(x.h)}</summary><ul>${x.l.map(li).join('')}</ul></details>`).join('')}</div>`:ov?'':none('Mùa này chưa có tóm tắt luật',adm?'Tải tệp điều lệ lên, rồi viết hoặc dán phần tóm tắt để cả đội đọc nhanh.':'Quản lí sẽ đưa phần tóm tắt lên sau.','')}${file}`)},
 'thong-ke'(){
  const d=done().filter(m=>!m.fr),R=d.map(m=>({m,t:roundRes(m).t.W})),c={w:0,d:0,l:0,gf:0,ga:0,n:0};for(const{t}of R)for(const k in c)c[k]+=t[k];
  if(!d.length)return top_('Thống kê',[])+body(none('Chưa có vòng nào chốt','Chốt vòng đầu tiên để có thống kê.',b('go','Mở vòng đấu','data-to="lich"','pri')));
@@ -400,7 +484,7 @@ seasons:{h:()=>'Mùa giải',ok:'',b:()=>{const c=nowS(),l=Object.entries({s1:{t
 newseason:{h:()=>'Mở mùa mới',ok:'Lưu mùa cũ, mở mùa mới',b:()=>{const op=matches().filter(m=>m.status!=='done').length,ps=players();return`<p>${esc(cfg().season)}, ${tm('W',1)} được lưu lại nguyên vẹn để xem bất cứ lúc nào.${op?` <span class="warn">Mùa này còn ${op} vòng chưa chốt.</span>`:''}${sample()?' <span class="warn">Mùa này còn dữ liệu mẫu. Nếu chưa cần lưu, hãy xoá mẫu trước.</span>':''}</p>${TEAM()}
  <h3 style="margin:22px 0 6px">Cầu thủ mang sang đội mới</h3><p class="soft" style="font-size:15px">Giữ tên, số áo, vị trí và số điện thoại. Phong độ tính lại từ đầu.</p>${ps.length?`<div class="row" style="margin:10px 0">${b('keepAll',dlg.d.keep.length===ps.length?'Bỏ chọn hết':'Chọn tất cả')}<span class="soft">Đã chọn ${dlg.d.keep.length}</span></div><div class="fg">${ps.map(p=>`<label style="font-weight:400" for="k_${esc(p.id)}"><input type="checkbox" id="k_${esc(p.id)}" data-kp="${esc(p.id)}"${dlg.d.keep.includes(p.id)?' checked':''}>${esc(p.name)}</label>`).join('')}</div>`:''}
  <div class="fg" style="margin-top:16px">${CK('bal',`Chuyển số dư quỹ ${vnd(fund().bal)} sang mùa mới`)}</div>`}},
-rules:{h:()=>'Luật giải',ok:'',b:()=>`<p class="soft">Tóm tắt luật giải 3 đội. Mức tiền và số vòng lấy theo Cài đặt của mùa đang xem.</p><div class="rules">${RULES().map(([h,l])=>`<h3>${h}</h3><ul>${l.map(x=>`<li>${x}</li>`).join('')}</ul>`).join('')}</div>`},
+rules:{h:()=>'Sửa tóm tắt luật',b:()=>`<label for="f_txt">Nội dung<textarea id="f_txt" data-f="txt" rows="16" style="font-size:16px;line-height:1.45">${esc(dlg.d.txt)}</textarea></label><div class="soft" style="font-size:15px;margin-top:10px;line-height:1.5"><p>Dòng bắt đầu bằng # là tên phần. Mỗi dòng sau đó là một ý.</p><p>Muốn chia hai cột thì viết dạng: Nhất | 5.000.000 đ</p><p>Phần tên Tổng quan hiện thành các ô lớn ở đầu trang.${sid==='s1'?' Xoá hết chữ rồi lưu để về bản có sẵn.':''}</p></div>`},
 game:{h:()=>(dlg.q==null?'Ghi trận ':'Sửa trận ')+(dlg.q==null?S.matches[dlg.id].g?.length+1||1:+dlg.q+1)+', '+esc(vs(norm(S.matches[dlg.id])).toLowerCase()),ok:'Lưu trận',b:()=>{const d=dlg.d,m=norm(S.matches[dlg.id]),[a,z]=PAIRS[d.pr],us=a==='W',i=dlg.q==null?m.g.length:+dlg.q,su=susp(m,i),big=T3.some(k=>m.ts?.[k]==='out'),cand=players().filter(p=>p.status!=='ban'),nm=p=>`${p.num??''} ${p.name}`.trim()+(su[p.id]?' (treo giò)':''),o=(v,f)=>opt([['','Chọn cầu thủ'],...(f?[[FF,'Đối thủ bị xử thua']]:[]),...cand.map(p=>[p.id,nm(p)])],v),stq=(k,t)=>`<div class="stp">${tm(t)}<div><button type="button" data-a="sc" data-k="${k}" data-v="-1" aria-label="Bớt bàn ${esc(ts_(t))}">−</button><b>${d[k]}</b><button type="button" data-a="sc" data-k="${k}" data-v="1" aria-label="Thêm bàn ${esc(ts_(t))}"${!big&&(d[k]>1||d.ga>1||d.gb>1)?' disabled':''}>+</button></div></div>`;
  return`<div class="chips">${PAIRS.map((q,j)=>`<button type="button" data-a="pair" data-v="${j}" aria-pressed="${d.pr===j}">${q.map(k=>tm(k)).join(' – ')}</button>`).join('')}</div>${dlg.q==null?'<p class="soft" style="margin-top:8px;font-size:15px">Cặp đang chọn là gợi ý theo thứ tự đá, đổi được.</p>':''}<div class="pair">${stq('ga',a)}${stq('gb',z)}</div>${!big?'<p class="soft" style="font-size:15px">Đủ 2 bàn là hết trận.</p>':''}
  ${i===0&&d.ga===d.gb?`<label for="f_pen" style="margin-top:14px">Hoà trận đầu, ai thắng pen và giữ sân?<select id="f_pen" data-f="pen">${opt([['','Chưa chọn'],[a,tn(a)],[z,tn(z)]],d.pen)}</select></label>`:''}
@@ -427,7 +511,7 @@ report:{wide:1,h:()=>'Kết quả '+esc(vs(norm(S.matches[dlg.id])).toLowerCase(
 period:{h:()=>dlg.id?'Sửa đợt thu':'Mở đợt thu',b:()=>`<div class="fg">${F('name','Tên đợt','required placeholder="Quỹ tháng 1"','full')}${F('amount','Mỗi người đóng (đ)','inputmode="numeric" required')}${F('due','Hạn đóng','type="date" required')}</div><p style="margin:16px 0 6px;font-weight:600">Ai phải đóng</p><div class="fg">${players().map(p=>`<label style="font-weight:400" for="w_${esc(p.id)}"><input type="checkbox" id="w_${esc(p.id)}" data-w="${esc(p.id)}"${dlg.d.who.includes(p.id)?' checked':''}>${esc(p.name)}</label>`).join('')}</div>`,del:'Xoá đợt'},
 pay:{h:()=>'Khoản đóng của '+esc(P(dlg.id)?.name),b:()=>`<div class="fg">${F('amount','Đã đóng (đ)','inputmode="numeric"','full')}${CK('ex','Miễn đóng đợt này')}</div>`},
 tx:{h:()=>dlg.id?'Sửa khoản thu chi':'Ghi thu chi',b:()=>`<div class="seg" style="width:max-content;margin-bottom:14px">${[['out','Chi'],['in','Thu']].map(([k,l])=>`<button type="button" data-a="kind" data-v="${k}" aria-pressed="${dlg.d.kind===k}">${l}</button>`).join('')}</div><div class="fg">${F('amount','Số tiền (đ)','inputmode="numeric" required')}${SEL('cat','Loại',(dlg.d.kind==='in'?INN:OUT).map(x=>[x,x]))}${F('date','Ngày','type="date" required')}${F('note','Ghi chú','','full')}</div>`,del:'Xoá khoản'},
-settings:{h:()=>'Cài đặt '+esc(cfg().season),b:()=>`<p class="soft" style="font-size:15px;margin-bottom:12px">Bản cập nhật 29/12/2026, 12:00</p><div class="row" style="margin:0 0 4px">${b('dlg','Thông tin cầu thủ','data-t="plist"')}${b('dlg','Các mùa giải','data-t="seasons"')}${window.s7?.codes?b('dlg','Mã cầu thủ','data-t="codes"'):''}</div>${TEAM(F('open','Số dư quỹ ban đầu (đ)','inputmode="numeric"'))}<h3 class="st_">Áo trống</h3><div class="fg">${F('spare','Số và size','placeholder="10 L, 11 XL"')}</div>${webData()}${sample()?`<div class="row" style="margin-top:20px">${b('dlg','Xoá dữ liệu mẫu','data-t="wipe"','del')}</div>`:''}`},
+settings:{h:()=>'Cài đặt '+esc(cfg().season),b:()=>`<p class="soft" style="font-size:15px;margin-bottom:12px">Bản cập nhật 29/12/2026, 13:00</p><div class="row" style="margin:0 0 4px">${b('dlg','Thông tin cầu thủ','data-t="plist"')}${b('dlg','Các mùa giải','data-t="seasons"')}${window.s7?.codes?b('dlg','Mã cầu thủ','data-t="codes"'):''}</div>${TEAM(F('open','Số dư quỹ ban đầu (đ)','inputmode="numeric"'))}<h3 class="st_">Áo trống</h3><div class="fg">${F('spare','Số và size','placeholder="10 L, 11 XL"')}</div>${webData()}${sample()?`<div class="row" style="margin-top:20px">${b('dlg','Xoá dữ liệu mẫu','data-t="wipe"','del')}</div>`:''}`},
 wipe:{h:()=>'Xoá dữ liệu mẫu',ok:'Xoá dữ liệu mẫu',b:()=>'<p>Toàn bộ cầu thủ, vòng đấu và khoản quỹ mẫu sẽ bị xoá và không lấy lại được. Kết quả, điểm và tiền đóng bạn nhập thử vào vòng mẫu, đợt thu mẫu cũng mất theo. Mục bạn tự thêm, hoặc mục mẫu bạn đã đổi thông tin, sẽ được giữ.</p>'},
 bring:{h:()=>'Chuyển dữ liệu từ tệp sao lưu',ok:'',b:()=>`<ol style="margin:0 0 16px;padding-left:22px;line-height:1.6"><li>Mở bản bạn đang dùng, vào Cài đặt, bấm Sao lưu.</li><li>Quay lại đây, chọn tệp vừa lưu. Tên tệp bắt đầu bằng sao-luu-S7-Management.</li></ol>${FB('f_bk','Chọn tệp sao lưu','accept=".json,application/json" data-bk="1"')}<p class="soft" style="font-size:15px;margin-top:10px">Bạn được xem lại số liệu trước khi thay dữ liệu trên web.</p><p id="bkm" class="bad" role="alert" style="font-weight:600;margin-top:10px"></p>`},
 restore:{h:()=>'Thay dữ liệu trên web?',ok:'Thay bằng tệp này',b:()=>{const n=sumB(dlg.d.n),o=sumB(dlg.d.old);return`<p>Toàn bộ dữ liệu đang có trên web sẽ được thay bằng tệp <b>${esc(dlg.d.f)}</b>.</p><table style="margin-top:12px;width:100%"><thead><tr><th class="name" style="text-align:left"><span class="vh">Mục</span></th><th>Trong tệp</th><th>Đang có trên web</th></tr></thead><tbody>${n.map(([v,l],i)=>`<tr><td class="name" style="text-align:left">${l[0].toUpperCase()+l.slice(1)}</td><td class="val">${v}</td><td>${o[i][0]}</td></tr>`).join('')}</tbody></table>`}},
@@ -459,7 +543,7 @@ const pack=(d,fin)=>{const m=draftM(),x=roundRes(m),st={},ex={};for(const[k,s]of
 const START={
  cov:()=>({}),foot:id=>{const p=P(id);return{by:p.by||'',fl:p.fl,fr:p.fr,foot:p.foot}},codes:()=>{const d={l:null};window.s7.codes({ids:players().map(p=>p.id)}).then(l=>{d.l=l},e=>{d.er=e?.message||'Chưa lấy được mã. Thử lại sau.'}).then(()=>{if(dlg?.d===d)drawD()});return d},plist:()=>({}),player:id=>{const p=S.players[id]||{},x=np({pos:'',pos2:'',foot:'R',status:'fit',...p});for(const[k]of[...SKF,...SKG])x['sk_'+k]=p.sk?.[k]??'';x.tr=[...(p.tr||[])];return x},bulk:()=>({text:''}),match:id=>{const l=matches().at(-1);if(id)return{...S.matches[id]};const d=l?at(l):new Date();if(l)d.setDate(d.getDate()+7);else d.setDate(d.getDate()+(7-d.getDay())%7);return{round:l&&+l.round?+l.round+1:1,date:iso(d),time:l?.time||'18:00',venue:l?.venue||'',kit:l?.kit||cfg().kit}},
  rounds:()=>({l:matches().filter(m=>!m.fr).map(m=>({id:m.id,round:m.round,date:m.date,off:!!m.off,st:m.status,has:m.status!=='plan'||m.g.length>0||Object.values(m.att||{}).some(Boolean)}))}),
- season:()=>{const d=new Date();d.setDate(d.getDate()+(7-d.getDay())%7);return{date:iso(d),time:'18:00',n:cfg().rounds,venue:''}},rules:()=>({}),seasons:()=>({}),newseason:()=>{const c=cfg(),n=String(c.season).match(/^(.*?)(\d+)\s*$/);return{...c,...COL_(),season:n?n[1]+(+n[2]+1):'',name:'',logo:'',keep:[],bal:false,sid:'s'+uid()}},
+ season:()=>{const d=new Date();d.setDate(d.getDate()+(7-d.getDay())%7);return{date:iso(d),time:'18:00',n:cfg().rounds,venue:''}},rules:()=>({txt:ruTxt()||'# Tổng quan\n\n# Thể thức\n\n# Tính điểm\n\n# Thẻ phạt\n\n# Lệ phí\n\n# Giải thưởng\n'}),seasons:()=>({}),newseason:()=>{const c=cfg(),n=String(c.season).match(/^(.*?)(\d+)\s*$/);return{...c,...COL_(),season:n?n[1]+(+n[2]+1):'',name:'',logo:'',keep:[],bal:false,sid:'s'+uid()}},
  game:(id,q)=>{const m=norm(S.matches[id]);if(q==null)return{pr:nextPair(m),ga:0,gb:0,pen:'',goals:[],cards:[],r:{}};const x=JSON.parse(JSON.stringify(m.g[q])),pr=pk(x.a,x.b),sw=x.a!==PAIRS[pr][0];return{pr,ga:sw?x.gb:x.ga,gb:sw?x.ga:x.gb,pen:x.pen||'',goals:x.goals||[],cards:x.cards||[],r:x.r||{}}},
  report:id=>{const m=norm(S.matches[id]),st={},has=Object.values(S.matches[id].st||{}).some(x=>x.p),s=m.lineup?.s||[];for(const p of players())st[p.id]={p:0,s:null};for(const k in m.st)if(P(k))st[k]={p:m.st[k].p,s:S.matches[id].st?.[k]?.au?null:S.matches[id].st?.[k]?.s??null};if(!has)for(const p of players())st[p.id].p=s.includes(p.id)?1:m.att?.[p.id]==='yes'?(s.length?2:1):0;for(const k in m.st){const q=m.st[k];if(st[k]&&!st[k].p&&(q.n||q.g||q.a||q.y||q.r))st[k].p=q.n?1:2}
   const o=k=>({1:0,2:1})[st[k].p]??2;return{g:JSON.parse(JSON.stringify(m.g)),x:JSON.parse(JSON.stringify(m.x||{})),mvp:m.mvp||'',st,ids:[...players().map(p=>p.id),...Object.keys(st).filter(k=>S.players[k]?.status==='left')].sort((a,b)=>o(a)-o(b)),tie:m.tie||'',ts:{...m.ts},adj:{...m.adj},bxh:m.bxh?{...m.bxh}:null,self:{}}},
@@ -494,6 +578,7 @@ const readLogo=(f,sm)=>new Promise((ok,no)=>{const u=URL.createObjectURL(f),i=ne
 const inR=(v,a,z)=>{const t=String(v??'').trim();return!t?null:/^\d+$/.test(t)&&+t>=a&&+t<=z?+t:false};
 const yearOf=v=>{const t=String(v??'').trim(),n=+t;return!t?null:/^\d{4}$/.test(t)&&n>=1940&&n<=new Date().getFullYear()-5?n:false};
 const SAVE={
+ async rules(d){const t=String(d.txt||'').trim();if(t.length>40000)return'Tóm tắt dài quá 40.000 kí tự. Rút gọn bớt.';return put('settings/rules',{txt:t===RULE0?'':t})},
  async player(d,id){const x={name:d.name.trim(),nick:(d.nick||'').trim(),num:num(d.num),img:logoOf(d.img)===CREST?'':d.img,size:d.size||'',pos:d.pos,pos2:'',cov:d.cov.filter(k=>k!==d.pos),foot:footOf(...feet(d)),fl:feet(d)[0],fr:feet(d)[1],phone:(d.phone||'').trim(),status:d.status,back:d.back||'',inj:d.inj||'',cap:!!d.cap,by:yearOf(d.by),ht:inR(d.ht,120,220),wt:inR(d.wt,30,150),sk:{},skm:+d.skm||null,tr:d.tr||[],mau:false};if(!x.name)return'Cần nhập họ tên.';if(x.by===false)return'Năm sinh chưa đúng, ví dụ 1998.';if(x.ht===false)return'Chiều cao tính bằng cm, ví dụ 170.';if(x.wt===false)return'Cân nặng tính bằng kg, ví dụ 65.';for(const[k,l]of[...SKF,...SKG]){const v=inR(d['sk_'+k],1,99);if(v===false)return`${l}: nhập số từ 1 đến 99.`;if(v)x.sk[k]=v}if(x.num!=null&&players().some(p=>p.id!==id&&p.num===x.num)&&x.status!=='left')return`Số ${x.num} đã có người mặc.`;return put('players/'+(id||uid()),x)},
  async foot(d,id){const[l,k]=feet(d),y=yearOf(d.by);if(y===false)return'Năm sinh chưa đúng, ví dụ 1998.';return put('players/'+id,{by:y,fl:l,fr:k,foot:footOf(l,k)})},
  async bulk(d){const ls=d.text.split('\n').map(x=>x.trim()).filter(Boolean).filter(x=>!/^(stt|ten|ho ten|so ao)([^a-z]|$)/.test(flat(x))).map(parseP).filter(x=>x.name);if(!ls.length)return'Chưa đọc được tên nào.';
@@ -547,6 +632,7 @@ const setG=(q,k,v)=>{q[k]=v;const w=q.a==='W'?q.ga:q.b==='W'?q.gb:0;q.goals=Arra
 const keep_=()=>{if(dlg?.t!=='report'||JSON.stringify(dlg.d)===dlg.o)return false;drafts[dkey()]={o:dlg.o,d:dlg.d};return true};
 const A={
  go(e){if(e.m)ui.mid=e.m;ui.sel=null;if(tab()===e.to)showTab();else location.hash=e.to},
+ ruA(e){ui.lu=new Set(e.v?ruP(ruTxt()).map((_,i)=>i):[]);draw()},ruO(){toast(FL()?.note||'Chưa mở được tệp.')},async ruX(){const f=RU().file;if(await put('settings/rules',{file:null})){toast('Đã bỏ tệp điều lệ.',async()=>{await put('settings/rules',{file:f})});}},
  tcR(e){const o=KF[e.k];dlg.d[o.t]=tcD(e.k,String(dlg.d[o.n]||''));drawD()},
  noLogo(e){dlg.d[e.k]='';drawD()},
  dlg(e){if(xem()){if(e.t==='player')e={...e,t:'profile'};if(!OPEN.has(e.t))return}keep_();const d=START[e.t](e.id,e.q),o={t:e.t,id:e.id||null,q:e.q??null,d,from:e.from};if(e.t==='profile')ui.pf='tt';if(e.t==='report'){ui.tb.kq=e.tb||'tiso';o.o=JSON.stringify(d);const f=drafts[sid+'/'+e.id];if(f?.o===o.o){o.d=f.d;o.rs=true}}open_(o);if(e.p){const x=$('pw_'+e.p);(x?.offsetParent?x:$('rp_'+e.p))?.scrollIntoView({block:'center'})}else if(e.tb&&!$('dlg').querySelector('.tbs').offsetParent)$('op_v')?.scrollIntoView()},
@@ -618,6 +704,12 @@ document.addEventListener('change',e=>{if(e.target.dataset.xs){ui.rs=e.target.va
 if(e.target.dataset.c==='flt'){A.flt({v:e.target.value})}else if(e.target.dataset.c==='lm'){ui.mid=e.target.value;ui.sel=null;draw()}else{const t=e.target,s=t.dataset,d=dlg?.d;if(s.c==='ava'||d&&s.img){const f=t.files[0],me=dlg;t.value='';if(f)cropFace(f).then(v=>{if(!v)return;if(s.c==='ava')put('players/'+s.id,{img:v}).then(k=>k&&toast('Đã lưu ảnh.'));else if(dlg===me){me.d.img=v;drawD()}},()=>s.c==='ava'?toast('Không đọc được ảnh này. Hãy chọn ảnh JPG hoặc PNG.'):derr('Không đọc được ảnh này. Hãy chọn ảnh JPG hoặc PNG.'));return}if(d&&s.logo){const f=t.files[0],me=dlg;if(f)readLogo(f,s.logo!=='logo').then(v=>{if(dlg===me){me.d[s.logo]=v;drawD()}},()=>derr('Không đọc được ảnh này. Hãy chọn ảnh PNG hoặc JPG.'));return}if(d&&s.kp){d.keep=t.checked?[...d.keep,s.kp]:d.keep.filter(i=>i!==s.kp);drawD();return}if(s.c==='name'||s.c==='size'||s.c==='status'){const v=t.value.trim();if(s.c==='name'&&!v){toast('Tên không được để trống.');t.value=S.players[s.id].name}else put('players/'+s.id,{[s.c]:v})}else if(s.c==='cx')put('matches/'+s.m,{[s.k]:{[s.id]:+t.value||null}});else if(s.c==='pos'||s.c==='num'){put('players/'+s.id,s.c==='pos'?{pos:t.value,cov:P(s.id).cov.filter(k=>k!==t.value),pos2:''}:{num:num(t.value)})}else if(!d)return;else if(s.ts){d.ts[s.ts]=t.value;drawD()}else if(s.ad){d.adj[s.ad]=+t.value;drawD()}else if(s.x){d.bxh={...d.bxh,[s.x]:t.value===''?null:+t.value};drawD()}else if(s.re)drawD();else if(s.gs){setG(d.g[+s.gs],s.k,+t.value);drawD()}else if(s.pen)d.g[0].pen=t.value;else if(s.rk)d.l[+s.rk][s.k]=t.value;else if(s.g!=null){const x=d.goals[+s.g]??={},was=x.p;x[s.k]=t.value;if(s.k==='p'&&(t.value===FF||was===FF)){if(t.value===FF)setFF(d,+s.g);else for(const y of d.goals)if(y?.p===FF)y.p='';drawD()}}else if(s.cd!=null)d.cards[+s.cd].p=t.value}});
 // Cửa sổ chỉ xem: chạm ra ngoài là đóng. Hộp nhập liệu thì không, để khỏi mất phần đang nhập.
 $('dlg').addEventListener('click',e=>{if(e.target!==$('dlg')||!D[dlg?.t]?.out)return;const q=$('dlg').getBoundingClientRect();if(e.clientX<q.left||e.clientX>q.right||e.clientY<q.top||e.clientY>q.bottom)A.close()});
+document.addEventListener('toggle',e=>{const t=e.target;if(!t.matches?.('.lu'))return;ui.lu=new Set([...document.querySelectorAll('.lu')].filter(x=>x.open).map(x=>+x.dataset.i));const a=document.querySelector('.lh .btn'),all=[...document.querySelectorAll('.lu')].every(x=>x.open);if(a){a.textContent=all?'Thu gọn':'Mở hết';a.dataset.v=all?'':1}},true);
+document.addEventListener('change',async e=>{const t=e.target;if(t.dataset.ruo){if(!await put('settings/rules',{file:{open:t.checked}}))t.checked=!t.checked;return}if(!t.dataset.rf)return;
+ const f=t.files[0],say=m=>{if($('rum'))$('rum').textContent=m},at_=sid,old=RU().file;if(!f)return;t.value='';
+ if(!/^(application\/pdf|image\/(jpeg|png|webp))$/.test(f.type))return say('Chỉ nhận PDF hoặc ảnh. Tệp Word thì lưu thành PDF trước.');if(f.size>15e6)return say(`Tệp ${mb(f.size)}, quá mức 15 MB. Nén PDF rồi tải lại.`);
+ try{say('Đang tải lên, 0%');const m=await FL().put(f,p=>say(`Đang tải lên, ${p}%`));if(sid!==at_){FL().drop(m.id);return toast('Bạn đã chuyển mùa khi tệp đang tải. Tệp chưa được lưu.')}
+  if(await put('settings/rules',{file:{...m,open:!!old?.open}})){if(old)FL().drop(old.id);toast('Đã lưu tệp điều lệ.')}else FL().drop(m.id)}catch(x){say(x?.message||'Chưa tải lên được. Kiểm tra mạng rồi thử lại.')}});
 $('dlg').addEventListener('submit',async e=>{e.preventDefault();const me=dlg,bt=e.target.querySelector('.pri');if(!me||bt.disabled)return;bt.disabled=true;const r=await SAVE[me.t](me.d,me.id);bt.disabled=false;if(r===true){if(dlg===me)dlg=ret_(me);drawD();soon()}else derr(r||'Chưa lưu được. Nội dung vẫn còn đây, thử lại nhé.')});
 document.addEventListener('change',async e=>{const t=e.target;if(!t.dataset.bk)return;const f=t.files[0],me=dlg,say=m=>{if(dlg===me&&$('bkm'))$('bkm').textContent=m};if(!f)return;t.value='';let n;try{n=JSON.parse(await f.text())}catch{}
  if(!n||typeof n!=='object'||Array.isArray(n)||!Object.keys(n).some(k=>k.startsWith('players/'))||!Object.entries(n).every(([k,v])=>BK.test(k)&&v&&typeof v==='object'&&!Array.isArray(v)))return say('Tệp này không phải bản sao lưu của S7 Management.');
