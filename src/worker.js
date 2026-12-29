@@ -17,7 +17,7 @@ const fail = (status, code, message) => json({ code, message }, status);
 const PUBLIC = {
   players: ['name', 'nick', 'num', 'size', 'img', 'pos', 'pos2', 'cov', 'foot', 'fl', 'fr', 'by', 'status', 'cap'],
   matches: ['round', 'date', 'time', 'venue', 'kit', 'off', 'status', 'att', 'tt', 'pd', 'self', 'lineup', 'g', 'x', 'st', 'mvp', 'tie', 'ts', 'adj', 'bxh', 'opp', 'gf', 'ga'],
-  settings: ['season', 'league', 'name', 't2', 't3', 'logo', 'c1', 'c2', 'cg', 'kit', 'rounds', 'fee', 'yf', 'rf'],
+  settings: ['season', 'league', 'name', 't2', 't3', 'logo', 'c1', 'c2', 'cg', 'nw', 'np', 'ns', 'kit', 'rounds', 'fee', 'yf', 'rf'],
   season: ['title', 'team', 'at', 'closed', 'sum', 'cur'],
 };
 const pick = (o, keys) => Object.fromEntries(keys.filter(k => k in o).map(k => [k, o[k]]));
