@@ -15,7 +15,7 @@ const fail = (status, code, message) => json({ code, message }, status);
 /* ---------- dữ liệu cho người xem ---------- */
 // Chỉ những trường có tên ở đây mới được gửi cho người chưa đăng nhập. Quỹ (periods, tx) không bao giờ được gửi.
 const PUBLIC = {
-  players: ['name', 'nick', 'num', 'size', 'img', 'pos', 'pos2', 'cov', 'foot', 'fl', 'fr', 'status', 'cap'],
+  players: ['name', 'nick', 'num', 'size', 'img', 'pos', 'pos2', 'cov', 'foot', 'fl', 'fr', 'by', 'status', 'cap'],
   matches: ['round', 'date', 'time', 'venue', 'kit', 'off', 'status', 'att', 'tt', 'pd', 'self', 'lineup', 'g', 'x', 'st', 'mvp', 'tie', 'ts', 'adj', 'bxh', 'opp', 'gf', 'ga'],
   settings: ['season', 'league', 'name', 't2', 't3', 'logo', 'c1', 'c2', 'cg', 'kit', 'rounds', 'fee', 'yf', 'rf'],
   season: ['title', 'team', 'at', 'closed', 'sum', 'cur'],
