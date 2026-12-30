@@ -1,7 +1,8 @@
 /* Máy chủ của S7 Management, chạy trên Cloudflare Workers. Tệp trong public/ do Cloudflare tự trả, ở đây chỉ xử lí /api/*.
    Cần: D1 tên biến DB (khai báo trong wrangler.jsonc), và secret ADMIN_PASSWORD từ 12 kí tự (đặt trong Cloudflare).
    Ai có link cũng xem được bản đã lược bỏ; chỉ người có mật khẩu quản lí mới thấy đủ và sửa được.
-   Cầu thủ vào bằng mã riêng cũng thấy bản lược bỏ, và chỉ ghi được điểm danh, thể trạng, phong độ, điểm tự chấm của chính mình. */
+   Ai có link cũng điểm danh được (đi hay vắng, thể trạng, phong độ) cho cầu thủ trong đội, ở vòng chưa đá, có giới hạn số lần.
+   Cầu thủ vào bằng mã riêng thấy bản lược bỏ, và ghi thêm được điểm tự chấm của chính mình. */
 const PATH = /^(seasons\/[\w-]{1,64}\/)?(players|matches|periods|tx|settings)\/[\w-]{1,64}$|^seasons\/[\w-]{1,64}$/;
 const COOKIE = '__Host-s7', DAYS = 90, MIN_PASSWORD = 12, MAX_DOC = 256 * 1024, MAX_BODY = 20 * 1024 * 1024;
 const enc = new TextEncoder();
@@ -99,6 +100,7 @@ const TABLES = [
   'CREATE TABLE IF NOT EXISTS docs (path TEXT PRIMARY KEY, data TEXT NOT NULL)',
   'CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v INTEGER NOT NULL)',
   'CREATE TABLE IF NOT EXISTS fails (ip TEXT NOT NULL, at INTEGER NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS taps (ip TEXT NOT NULL, at INTEGER NOT NULL)',
   'CREATE TABLE IF NOT EXISTS codes (id TEXT PRIMARY KEY, code TEXT NOT NULL UNIQUE)',
   'CREATE TABLE IF NOT EXISTS files (id TEXT NOT NULL, n INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY (id, n))',
   "INSERT OR IGNORE INTO meta (k, v) VALUES ('rev', 0)",
@@ -169,19 +171,33 @@ const SELF = {
   att: v => v === null || ['yes', 'maybe', 'no'].includes(v), tt: level, pd: level,
   self: v => v === null || typeof v === 'number' && v >= 1 && v <= 10 && Number.isInteger(v * 2),
 };
-async function self(request, id, db) {
-  const { path, data } = await body(request, 4096);
+const ATT = ['att', 'tt', 'pd'], self = async (request, id, db) => mark(await body(request, 4096), id, Object.keys(SELF), db);
+async function mark({ path, data }, id, allow, db) {
   const m = typeof path === 'string' && path.match(/^((?:seasons\/[\w-]{1,64}\/)?)matches\/[\w-]{1,64}$/), keys = isObject(data) ? Object.keys(data) : [];
-  if (!m || !keys.length || !keys.every(k => Object.hasOwn(SELF, k) && SELF[k](data[k]))) throw new BadRequest('Nội dung gửi lên không hợp lệ.');
+  if (!m || !keys.length || !keys.every(k => allow.includes(k) && SELF[k](data[k]))) throw new BadRequest('Nội dung gửi lên không hợp lệ.');
   const [a, b] = await db.batch([m[1] + 'players/' + id, m[1].slice(0, -1) || 'seasons/s1'].map(p => db.prepare('SELECT data FROM docs WHERE path = ?').bind(p)));
   const player = a.results[0] && JSON.parse(a.results[0].data), season = b.results[0] && JSON.parse(b.results[0].data);
-  if (!player || player.status === 'left') return fail(403, 'forbidden', 'Bạn không có trong danh sách đội của mùa này.');
+  if (!player || player.status === 'left') return fail(403, 'forbidden', 'Người này không có trong danh sách đội của mùa này.');
   if (season?.closed) return fail(403, 'forbidden', 'Mùa này đã lưu trữ, chỉ xem.');
   return patch(db, path, doc => {
     if (keys.includes('self') && !(doc.status === 'done' && doc.st?.[id]?.p)) throw new BadRequest('Chỉ tự chấm được vòng đã chốt mà bạn có đá.');
     if (keys.some(k => k !== 'self') && (doc.status === 'done' || doc.off)) throw new BadRequest('Vòng này không còn nhận điểm danh.');
     return Object.fromEntries(keys.map(k => [k, { [id]: data[k] }]));
   }, x => publicDoc(path, x));
+}
+
+// Điểm danh không cần đăng nhập. Cả đội có thể dùng chung một mạng nên giới hạn theo địa chỉ để rộng.
+async function open(request, db) {
+  const b = await body(request, 4096), ip = request.headers.get('CF-Connecting-IP') || 'local', now = Date.now();
+  if (typeof b.id !== 'string' || !ID.test(b.id)) throw new BadRequest('Chọn tên cầu thủ rồi thử lại.');
+  const [, , mine, all] = await db.batch([
+    db.prepare('DELETE FROM taps WHERE at < ?').bind(now - 9e5),
+    db.prepare('INSERT INTO taps (ip, at) VALUES (?, ?)').bind(ip, now),
+    db.prepare('SELECT COUNT(*) AS n FROM taps WHERE ip = ?').bind(ip),
+    db.prepare('SELECT COUNT(*) AS n FROM taps'),
+  ]);
+  if (mine.results[0].n > 300 || all.results[0].n > 1500) return fail(429, 'slow_down', 'Điểm danh quá nhiều lần liên tiếp. Đợi 15 phút rồi thử lại.');
+  return mark(b, b.id, ATT, db);
 }
 
 // Quản lí xem mã của từng cầu thủ; ai chưa có thì tạo mới. reset: đổi mã một người.
@@ -261,6 +277,7 @@ async function api(request, env, url) {
     await setup(db);
     if (route === 'login') return await login(request, env, db);
     if (route === 'logout') return json({ ok: true }, 200, cookie('', 0));
+    if (route === 'att') return await open(request, db);
     if (route === 'self') {
       const id = await playerOf(request, env.ADMIN_PASSWORD, db);
       return id ? await self(request, id, db) : fail(401, 'signed_out', 'Mã đã đổi hoặc hết hạn. Nhập lại mã quản lí gửi.');
