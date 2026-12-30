@@ -17,19 +17,30 @@ const fail = (status, code, message) => json({ code, message }, status);
 // Chỉ những trường có tên ở đây mới được gửi cho người chưa đăng nhập. Quỹ (periods, tx) không bao giờ được gửi.
 const PUBLIC = {
   players: ['name', 'nick', 'num', 'size', 'img', 'pos', 'pos2', 'cov', 'foot', 'fl', 'fr', 'by', 'ht', 'wt', 'sk', 'skm', 'tr', 'status', 'cap'],
-  matches: ['round', 'date', 'time', 'venue', 'kit', 'off', 'status', 'att', 'tt', 'pd', 'self', 'lineup', 'g', 'x', 'st', 'mvp', 'tie', 'ts', 'adj', 'bxh', 'opp', 'gf', 'ga'],
-  settings: ['season', 'league', 'name', 't2', 't3', 'logo', 'lp', 'ls', 'c1', 'c2', 'cg', 'nw', 'np', 'ns', 'c3', 'p1', 'p2', 'p3', 's1', 's2', 's3', 'kit', 'rounds', 'fee', 'yf', 'rf'],
+  matches: ['round', 'date', 'time', 'venue', 'kit', 'off', 'status', 'att', 'tt', 'pd', 'self', 'lineup', 'g', 'x', 'st', 'mvp', 'tie', 'ts', 'adj', 'bxh', 'opp', 'gf', 'ga', 'aa', 'vc'],
+  settings: ['season', 'league', 'name', 't2', 't3', 'logo', 'lp', 'ls', 'c1', 'c2', 'cg', 'nw', 'np', 'ns', 'c3', 'p1', 'p2', 'p3', 's1', 's2', 's3', 'kit', 'rounds', 'fee', 'yf', 'rf', 'ft', 'hd', 'ht'],
   rules: ['txt', 'file'],
   season: ['title', 'team', 'at', 'closed', 'sum', 'cur'],
 };
 const pick = (o, keys) => Object.fromEntries(keys.filter(k => k in o).map(k => [k, o[k]]));
-const publicDoc = (path, data) => {
+// me: mã cầu thủ đã đăng nhập. Kế hoạch trận, nội quy, nhận xét và phiếu bầu chỉ gửi cho người trong đội.
+const TEAM_ONLY = ['kh', 'nq'];
+const publicDoc = (path, data, me = null) => {
   const parts = path.split('/');
+  if (parts.at(-2) === 'settings' && TEAM_ONLY.includes(parts.at(-1))) return me ? data : null;
   const allowed = parts[0] === 'seasons' && parts.length === 2 ? PUBLIC.season : parts.at(-2) === 'settings' && parts.at(-1) === 'rules' ? PUBLIC.rules : PUBLIC[parts.at(-2)];
   if (!allowed) return null;
   const out = pick(data, allowed);
   // Tệp điều lệ chỉ hiện cho người xem khi quản lí đã mở.
   if (allowed === PUBLIC.rules && !out.file?.open) delete out.file;
+  if (me && allowed === PUBLIC.matches) {
+    if (data.rv) out.rv = data.rv;
+    const votes = Object.values(data.vote || {}).filter(Boolean);
+    out.vn = votes.length;
+    if (data.vote?.[me]) out.vote = { [me]: data.vote[me] };
+    // Số phiếu từng người chỉ gửi sau khi đội trưởng chốt, để không ai bầu theo.
+    if (data.vc) { out.vt = {}; for (const v of votes) out.vt[v] = (out.vt[v] || 0) + 1; }
+  }
   return out;
 };
 
@@ -149,7 +160,7 @@ async function read(url, admin, me, db) {
   if (url.searchParams.get('rev') === String(rev) && url.searchParams.get('role') === role) return json({ rev, role, me, ...team, same: true });
   const [a, b] = await db.batch([db.prepare("SELECT v FROM meta WHERE k = 'rev'"), db.prepare('SELECT path, data FROM docs')]);
   const docs = {};
-  for (const { path, data } of b.results) { const x = JSON.parse(data), y = admin ? x : publicDoc(path, x); if (y) docs[path] = y; }
+  for (const { path, data } of b.results) { const x = JSON.parse(data), y = admin ? x : publicDoc(path, x, me); if (y) docs[path] = y; }
   return json({ rev: revOf(a), role, me, ...team, docs });
 }
 
@@ -185,8 +196,23 @@ const level = v => v === null || Number.isInteger(v) && v >= 1 && v <= 5;
 const SELF = {
   att: v => v === null || ['yes', 'maybe', 'no'].includes(v), tt: level, pd: level,
   self: v => v === null || typeof v === 'number' && v >= 1 && v <= 10 && Number.isInteger(v * 2),
+  vote: v => v === null || typeof v === 'string' && /^[\w-]{1,64}$/.test(v),
 };
-async function self(request, id, db) {
+// Phần được ghi vào vòng đấu khi cầu thủ id gửi data; sai điều kiện thì báo lỗi.
+const selfPatch = (doc, id, data, now) => {
+  const keys = Object.keys(data), done = doc.status === 'done';
+  if (keys.includes('self') && !(done && doc.st?.[id]?.p)) throw new BadRequest('Chỉ tự chấm được vòng đã chốt mà bạn có đá.');
+  if (keys.includes('vote')) {
+    if (!done || doc.vc) throw new BadRequest('Vòng này không còn nhận phiếu bầu.');
+    if (data.vote !== null && (data.vote === id || !Object.hasOwn(doc.st || {}, data.vote) || !doc.st[data.vote].p)) throw new BadRequest('Chỉ bầu cho đồng đội có đá vòng này.');
+  }
+  if (keys.some(k => k !== 'self' && k !== 'vote') && (done || doc.off)) throw new BadRequest('Vòng này không còn nhận điểm danh.');
+  const out = Object.fromEntries(keys.map(k => [k, { [id]: data[k] }]));
+  // Lúc tự báo, để biết ai báo sau hạn chốt.
+  if (keys.includes('att')) out.aa = { [id]: now };
+  return out;
+};
+async function self(request, id, admin, db) {
   const { path, data } = await body(request, 4096);
   const m = typeof path === 'string' && path.match(/^((?:seasons\/[\w-]{1,64}\/)?)matches\/[\w-]{1,64}$/), keys = isObject(data) ? Object.keys(data) : [];
   if (!m || !keys.length || !keys.every(k => Object.hasOwn(SELF, k) && SELF[k](data[k]))) throw new BadRequest('Nội dung gửi lên không hợp lệ.');
@@ -194,11 +220,7 @@ async function self(request, id, db) {
   const player = a.results[0] && JSON.parse(a.results[0].data), season = b.results[0] && JSON.parse(b.results[0].data);
   if (!player || player.status === 'left') return fail(403, 'forbidden', 'Bạn không có trong danh sách đội của mùa này.');
   if (season?.closed) return fail(403, 'forbidden', 'Mùa này đã lưu trữ, chỉ xem.');
-  return patch(db, path, doc => {
-    if (keys.includes('self') && !(doc.status === 'done' && doc.st?.[id]?.p)) throw new BadRequest('Chỉ tự chấm được vòng đã chốt mà bạn có đá.');
-    if (keys.some(k => k !== 'self') && (doc.status === 'done' || doc.off)) throw new BadRequest('Vòng này không còn nhận điểm danh.');
-    return Object.fromEntries(keys.map(k => [k, { [id]: data[k] }]));
-  }, x => publicDoc(path, x));
+  return patch(db, path, doc => selfPatch(doc, id, data, Date.now()), x => admin ? x : publicDoc(path, x, id));
 }
 
 // Quản lí xem hoặc đặt mật khẩu chung của cầu thủ.
@@ -289,8 +311,8 @@ async function api(request, env, url) {
     if (route === 'login') return await login(request, env, db);
     if (route === 'logout') return json({ ok: true }, 200, cookie('', 0));
     if (route === 'self') {
-      const id = (await isAdmin(request, env.ADMIN_PASSWORD) || {}).id || await playerOf(request, env.ADMIN_PASSWORD, db);
-      return id ? await self(request, id, db) : fail(401, 'signed_out', 'Phiên đăng nhập đã hết. Chọn tên và đăng nhập lại.');
+      const admin = await isAdmin(request, env.ADMIN_PASSWORD), id = admin ? admin.id : await playerOf(request, env.ADMIN_PASSWORD, db);
+      return id ? await self(request, id, !!admin, db) : fail(401, 'signed_out', 'Phiên đăng nhập đã hết. Chọn tên và đăng nhập lại.');
     }
     if (!await isAdmin(request, env.ADMIN_PASSWORD)) return fail(401, 'signed_out', 'Bạn cần đăng nhập để sửa.');
     if (route === 'write') return await write(request, db);
