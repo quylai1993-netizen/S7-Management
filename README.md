@@ -3,8 +3,9 @@
 Bảng điều khiển quản lí đội bóng sân 7: vòng đấu, điểm danh, đội hình, phong độ, bảng xếp hạng, cầu thủ, quỹ và thống kê, theo từng mùa giải.
 
 - **Ai có link cũng xem được**, không cần đăng nhập. Người xem không thấy số điện thoại, quỹ, ghi chú vòng đấu và ghi chú chấn thương. Máy chủ lược bỏ các mục này trước khi gửi đi.
-- **Chỉ người có mật khẩu quản lí mới sửa được.** Mật khẩu đặt trong Cloudflare, không nằm trong mã.
-- **Cầu thủ có mã riêng** (Cài đặt, Mã cầu thủ). Vào bằng mã chỉ ghi được điểm danh, thể trạng, phong độ và điểm tự chấm của chính mình.
+- **Ai có link cũng điểm danh được** cho cầu thủ trong đội: đi hay vắng, thể trạng, phong độ, ở vòng chưa đá.
+- **Chỉ người có mật khẩu quản lí mới sửa được các mục khác.** Mật khẩu đặt trong Cloudflare, không nằm trong mã.
+- **Cầu thủ có mã riêng** (Cài đặt, Mã cầu thủ). Vào bằng mã ghi thêm được điểm tự chấm của chính mình.
 - Mã nguồn không chứa dữ liệu của đội.
 
 Cách đưa lên mạng: xem [HUONG-DAN-CLOUDFLARE.md](HUONG-DAN-CLOUDFLARE.md).

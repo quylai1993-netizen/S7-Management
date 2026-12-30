@@ -1,5 +1,5 @@
 /* Kho dữ liệu của trang: đọc và ghi qua /api, tự cập nhật khi máy khác sửa.
-   app.js dùng window.s7: use('db'), use('downloads'), role, me, login, logout, replace, self, codes, files. */
+   app.js dùng window.s7: use('db'), use('downloads'), role, me, login, logout, replace, self, att, codes, files. */
 {
 let st = {}, rev = -1, role = 'view', me = null, loaded = false, queue = Promise.resolve();
 const listeners = new Set();
@@ -49,6 +49,8 @@ s7.login = async password => { await call('login', { password }); await load(tru
 s7.logout = async () => { await call('logout', {}); await load(true); };
 // Phần cầu thủ tự nhập; máy chủ chỉ nhận mục của chính người đó.
 s7.self = (path, data) => send({ path, data }, 'self');
+// Điểm danh cho một người trong đội, không cần đăng nhập.
+s7.att = (path, id, data) => send({ path, id, data }, 'att');
 s7.codes = async body => (await call('codes', body)).codes;
 // Tệp điều lệ gửi từng phần; thông tin tệp do app.js ghi vào settings/rules sau khi gửi đủ.
 s7.files = {
